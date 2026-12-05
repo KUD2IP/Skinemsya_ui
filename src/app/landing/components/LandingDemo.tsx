@@ -10,15 +10,20 @@ export interface LandingDemoProps {
 }
 
 export function LandingDemo({ variant }: LandingDemoProps) {
-  const status = variant === 'positions' ? 'DRAFT' : variant === 'picks' ? 'DISTRIBUTION' : 'CALCULATED';
+  const status =
+    variant === 'create' || variant === 'positions'
+      ? 'DRAFT'
+      : variant === 'picks'
+        ? 'DISTRIBUTION'
+        : 'CALCULATED';
   const event = mockEvent(status);
 
   return (
     <LandingDemoFrame
-      title={event.name}
-      subtitle={variant === 'pay' ? 'Скинуть' : eventStatusLabel(status)}
+      title={variant === 'create' ? 'Новый сбор' : event.name}
+      subtitle={variant === 'create' ? 'Без группы' : variant === 'pay' ? 'Скинуть' : eventStatusLabel(status)}
     >
-      <DemoScenario variant={variant} />
+      <DemoScenario variant={variant} framed />
     </LandingDemoFrame>
   );
 }

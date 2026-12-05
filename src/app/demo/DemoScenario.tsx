@@ -1,5 +1,7 @@
-import { CaretRight, Copy, UsersThree } from '@phosphor-icons/react';
+import type { ReactNode } from 'react';
+import { CaretRight, Copy, LinkSimple, UsersThree } from '@phosphor-icons/react';
 import { eventCapacityLabel } from '@/features/events/model/eventRoster';
+import { CountField } from '@/features/events/ui/CountField';
 import * as capacityCss from '@/features/events/ui/EventCapacityBar.css';
 import * as payerCss from '@/features/debts/ui/PayerDashboardScreen.css';
 import {
@@ -8,6 +10,7 @@ import {
   ReceiptUploadButton,
 } from '@/features/positions/ui/PositionCard';
 import * as positionsCss from '@/features/positions/ui/EventPositionsScreen.css';
+import { ReceiptGroup } from '@/features/positions/ui/ReceiptGroup';
 import { preferredBankLabel } from '@/features/profile/model/banks';
 import * as paymentCss from '@/features/payments/ui/PaymentScreen.css';
 import { sharedShareKopecks } from '@/features/selections/model/selectionSummary';
@@ -21,7 +24,7 @@ import {
   paymentStatusLabel,
   positionUnitPriceKopecks,
 } from '@/shared/lib';
-import { Badge, Button, Icon, IconButton, Stack } from '@/shared/ui';
+import { Badge, Button, FieldGroup, Icon, IconButton, Input, Stack } from '@/shared/ui';
 import { DINNER, DINNER_TRANSFERS } from '../landing/lib/storyData';
 import {
   MOCK_ANYA_SELECTION,
@@ -32,10 +35,73 @@ import {
 } from '../landing/lib/mockEvent';
 import * as css from './DemoScenario.css';
 
-export type DemoScenarioVariant = 'positions' | 'picks' | 'payer' | 'pay';
+export type DemoScenarioVariant = 'create' | 'positions' | 'picks' | 'payer' | 'pay';
 
 const ANYA_TOTAL = 148_000;
 const noop = () => undefined;
+
+function CreateScenario({ onAdvance }: { onAdvance: () => void }) {
+  return (
+    <Stack gap={5}>
+      <FieldGroup label="Название">
+        <Input value={DINNER.title} readOnly aria-label="Название сбора" />
+      </FieldGroup>
+      <FieldGroup label="Сколько человек" hint="Общие позиции разделятся поровну">
+        <CountField value={DINNER.guests} onChange={noop} />
+      </FieldGroup>
+      <div className={css.invitePreview}>
+        <span className={css.inviteIcon} aria-hidden>
+          <Icon icon={LinkSimple} size="sm" />
+        </span>
+        <Stack gap={1}>
+          <span className={css.inviteTitle}>Группа не нужна</span>
+          <span className={css.inviteText}>После создания появится защищённая ссылка для участников</span>
+        </Stack>
+      </div>
+      <Button type="button" fullWidth className={css.createAction} onClick={onAdvance}>
+        Создать и получить ссылку
+      </Button>
+    </Stack>
+  );
+}
+
+function DemoReceiptGroups({
+  positions,
+  render,
+  onDiscard,
+}: {
+  positions: PositionResponse[];
+  render: (position: PositionResponse) => ReactNode;
+  onDiscard?: () => void;
+}) {
+  const receiptIds = Array.from(
+    new Set(
+      positions.map((position) => position.receiptId).filter((id): id is number => id != null),
+    ),
+  );
+  const manual = positions.filter((position) => position.receiptId == null);
+  const numbered = receiptIds.length > 1;
+
+  return (
+    <Stack gap={3}>
+      {receiptIds.map((id, index) => (
+        <ReceiptGroup
+          key={id}
+          title={numbered ? `Чек ${index + 1}` : 'Чек'}
+          mark={index + 1}
+          onDiscard={onDiscard}
+        >
+          {positions.filter((position) => position.receiptId === id).map(render)}
+        </ReceiptGroup>
+      ))}
+      {manual.length > 0 ? (
+        <ReceiptGroup title="Вручную" onDiscard={onDiscard}>
+          {manual.map(render)}
+        </ReceiptGroup>
+      ) : null}
+    </Stack>
+  );
+}
 
 function isSoldOut(position: PositionResponse): boolean {
   if (position.soldOut != null) return position.soldOut;
@@ -71,20 +137,37 @@ function DemoCapacity({ event }: { event: EventResponse }) {
   );
 }
 
-function PositionsScenario({ onAdvance }: { onAdvance: () => void }) {
+/** В кадре телефона остаются действие, обычная позиция и общая — список целиком не обрезается. */
+function framedDraftPositions(positions: PositionResponse[]): PositionResponse[] {
+  const lead = positions.find((position) => !position.shared);
+  const shared = positions.find((position) => position.shared);
+  const picked = [lead, shared].filter((position): position is PositionResponse => position != null);
+  return picked.length > 0 ? picked : positions.slice(0, 2);
+}
+
+function PositionsScenario({
+  onAdvance,
+  framed = false,
+}: {
+  onAdvance: () => void;
+  framed?: boolean;
+}) {
   const event = mockEvent('DRAFT');
+  const positions = framed ? framedDraftPositions(MOCK_POSITIONS_DRAFT) : MOCK_POSITIONS_DRAFT;
   const total = MOCK_POSITIONS_DRAFT.reduce((sum, position) => sum + position.totalPriceKopecks, 0);
 
   return (
     <div className={css.scenario}>
       <DemoCapacity event={event} />
       <div className={positionsCss.uploadRow}>
-        <ReceiptUploadButton onFilesSelected={noop} />
-        <AddManualButton onClick={noop} />
+        <ReceiptUploadButton className={positionsCss.uploadAction} onFilesSelected={noop} />
+        <AddManualButton className={positionsCss.uploadAction} onClick={noop} />
       </div>
-      <p className={positionsCss.bannerInfo}>Позиции добавлены из чека</p>
-      <Stack gap={3}>
-        {MOCK_POSITIONS_DRAFT.map((position) => (
+      <p className={positionsCss.bannerInfo}>Позиции добавлены из двух чеков</p>
+      <DemoReceiptGroups
+        positions={positions}
+        onDiscard={noop}
+        render={(position) => (
           <PositionCard
             key={position.id}
             position={position}
@@ -93,8 +176,8 @@ function PositionsScenario({ onAdvance }: { onAdvance: () => void }) {
             onUnmarkShared={noop}
             onDelete={noop}
           />
-        ))}
-      </Stack>
+        )}
+      />
       <div className={css.dockedFooter}>
         <div className={positionsCss.footerPreview}>
           <span>{event.joinedCount}/{event.expectedParticipantCount} в сборе</span>
@@ -110,63 +193,67 @@ function PositionsScenario({ onAdvance }: { onAdvance: () => void }) {
 
 function PicksScenario({ onAdvance }: { onAdvance: () => void }) {
   const event = mockEvent('DISTRIBUTION');
-  const nonShared = MOCK_POSITIONS_PICKS.filter((position) => !position.shared);
-  const shared = MOCK_POSITIONS_PICKS.filter((position) => position.shared);
   const participantCount = event.expectedParticipantCount;
 
   return (
     <div className={css.scenario}>
       <DemoCapacity event={event} />
-      {nonShared.map((position) => {
-        const quantity = position.mySelectedQuantity ?? 0;
-        const max = position.remainingQuantity ?? 0;
-        const soldOut = isSoldOut(position);
-        const totalUnits = Math.floor(position.quantity);
-        const leftoverHint = soldOut ? 'разобрали' : `осталось ${max} из ${totalUnits}`;
-        return (
-          <div
-            key={position.id}
-            className={soldOut ? `${selectionCss.row} ${selectionCss.rowSoldOut}` : selectionCss.row}
-          >
-            <div className={selectionCss.rowTop}>
-              <span className={soldOut ? selectionCss.nameSoldOut : selectionCss.name}>
-                {position.name}
-              </span>
-              <span className={selectionCss.price}>{formatMoney(position.totalPriceKopecks)}</span>
-            </div>
-            <div className={selectionCss.rowBottom}>
-              <span className={selectionCss.meta}>
-                {formatMoney(positionUnitPriceKopecks(position))}/шт · {leftoverHint}
-              </span>
-              {!soldOut ? (
-                <div className={selectionCss.qtyStepper} aria-label={`Выбрано: ${quantity}`}>
-                  <span className={selectionCss.qtyBtn} aria-hidden>−</span>
-                  <span className={selectionCss.qtyValue}>{quantity}</span>
-                  <span className={selectionCss.qtyBtn} aria-hidden>+</span>
-                </div>
-              ) : null}
-            </div>
-          </div>
-        );
-      })}
-      {shared.length > 0 ? (
-        <Stack gap={3}>
-          <span className={selectionCss.meta}>На всех — делятся автоматически</span>
-          {shared.map((position) => (
-            <div key={position.id} className={selectionCss.row}>
+      <DemoReceiptGroups
+        positions={MOCK_POSITIONS_PICKS}
+        render={(position) => {
+          if (position.shared) {
+            return (
+            <div key={position.id} className={`${selectionCss.row} ${selectionCss.rowShared}`}>
               <div className={selectionCss.rowTop}>
                 <span className={selectionCss.name}>{position.name}</span>
                 <span className={selectionCss.price}>{formatMoney(position.totalPriceKopecks)}</span>
               </div>
               <div className={selectionCss.rowBottom}>
-                <span className={selectionCss.meta}>
+                <span className={selectionCss.sharedMark}>На всех</span>
+                <span className={selectionCss.shareDue}>
                   {formatMoney(sharedShareKopecks(position.totalPriceKopecks, participantCount))} с вас
                 </span>
               </div>
+              {position.linesMerged ? (
+                <p className={selectionCss.mergedNote}>Одинаковые позиции объединены в одну</p>
+              ) : null}
             </div>
-          ))}
-        </Stack>
-      ) : null}
+            );
+          }
+          const quantity = position.mySelectedQuantity ?? 0;
+          const max = position.remainingQuantity ?? 0;
+          const soldOut = isSoldOut(position);
+          const leftoverHint = soldOut ? 'разобрали' : `осталось ${max}`;
+          return (
+            <div
+              key={position.id}
+              className={soldOut ? `${selectionCss.row} ${selectionCss.rowSoldOut}` : selectionCss.row}
+            >
+              <div className={selectionCss.rowTop}>
+                <span className={soldOut ? selectionCss.nameSoldOut : selectionCss.name}>
+                  {position.name}
+                </span>
+                <span className={selectionCss.price}>{formatMoney(position.totalPriceKopecks)}</span>
+              </div>
+              <div className={selectionCss.rowBottom}>
+                <span className={selectionCss.meta}>
+                  {formatMoney(positionUnitPriceKopecks(position))}/шт · {leftoverHint}
+                </span>
+                {!soldOut ? (
+                  <div className={selectionCss.qtyStepper} aria-label={`Выбрано: ${quantity}`}>
+                    <span className={selectionCss.qtyBtn} aria-hidden>−</span>
+                    <span className={selectionCss.qtyValue}>{quantity}</span>
+                    <span className={selectionCss.qtyBtn} aria-hidden>+</span>
+                  </div>
+                ) : null}
+              </div>
+              {position.linesMerged ? (
+                <p className={selectionCss.mergedNote}>Одинаковые позиции объединены в одну</p>
+              ) : null}
+            </div>
+          );
+        }}
+      />
       <div className={css.dockedFooter}>
         <div className={selectionCss.footerSum}>
           <span>Твоя сумма</span>
@@ -265,10 +352,13 @@ function PayerScenario() {
 export interface DemoScenarioProps {
   variant: DemoScenarioVariant;
   onAdvance?: () => void;
+  /** Кадр лендинга: экран должен читаться целиком, без обрезки снизу. */
+  framed?: boolean;
 }
 
-export function DemoScenario({ variant, onAdvance = noop }: DemoScenarioProps) {
-  if (variant === 'positions') return <PositionsScenario onAdvance={onAdvance} />;
+export function DemoScenario({ variant, onAdvance = noop, framed = false }: DemoScenarioProps) {
+  if (variant === 'create') return <CreateScenario onAdvance={onAdvance} />;
+  if (variant === 'positions') return <PositionsScenario onAdvance={onAdvance} framed={framed} />;
   if (variant === 'picks') return <PicksScenario onAdvance={onAdvance} />;
   if (variant === 'pay') return <PayScenario onAdvance={onAdvance} />;
   return <PayerScenario />;

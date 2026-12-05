@@ -117,88 +117,18 @@ export const statusIcons = style({
   color: vars.color.text.primary,
 });
 
-/** Шапка Telegram Mini App поверх экрана приложения. */
-export const chrome = style({
-  display: 'grid',
-  gridTemplateColumns: `${vars.size.controlMd} 1fr ${vars.size.controlMd}`,
-  alignItems: 'center',
-  gap: vars.space[2],
-  minHeight: vars.size.controlMd,
-  paddingBlock: vars.space[3],
-  paddingInline: vars.space[4],
-  background: vars.color.bg.elevated,
-  borderBottom: `1px solid ${vars.color.border.subtle}`,
-});
-
-export const chromeClose = style({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'flex-start',
-  color: vars.color.text.secondary,
-});
-
-export const chromeMore = style({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'flex-end',
-  color: vars.color.text.secondary,
-});
-
-export const chromeIcon = style({
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: vars.size.iconSm,
-  height: vars.size.iconSm,
-  lineHeight: 0,
-  flexShrink: 0,
-});
-
-export const chromeTitles = style({
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  gap: vars.space[1],
-  minWidth: 0,
-});
-
-export const chromeTitle = style({
-  fontSize: vars.fontSize.bodySm,
-  lineHeight: vars.lineHeight.bodySm,
-  fontWeight: 700,
-  color: vars.color.text.primary,
-});
-
-export const chromeCaption = style({
-  fontSize: vars.fontSize.caption,
-  lineHeight: vars.lineHeight.caption,
-  fontWeight: 500,
-  color: vars.color.text.muted,
-});
-
 export const content = style({
   position: 'relative',
   zIndex: 1,
   flex: 1,
   minHeight: 0,
-  padding: vars.space[4],
-  display: 'flex',
-  flexDirection: 'column',
-  overflowX: 'hidden',
-  overflowY: 'auto',
-  overscrollBehavior: 'contain',
+  padding: `${vars.space[4]} ${vars.space[4]} ${vars.space[6]}`,
+  overflow: 'hidden',
 });
 
-/** Контент, не поместившийся в экран, уходит в затемнение, а не обрывается. */
-export const fade = style({
-  position: 'absolute',
-  zIndex: 4,
-  left: 0,
-  right: 0,
-  bottom: 0,
-  height: vars.space[10],
-  background: `linear-gradient(to top, ${vars.color.bg.base}, transparent)`,
-  pointerEvents: 'none',
+/** Масштаб задаётся инлайном, когда экран выше кадра. */
+export const scaler = style({
+  transformOrigin: 'top left',
 });
 
 export const homeBar = style({

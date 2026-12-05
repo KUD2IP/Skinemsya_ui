@@ -46,7 +46,7 @@ export function mockEvent(status: EventResponse['status']): EventResponse {
     expectedParticipantCount: DINNER.guests,
     joinedCount: DINNER.guests,
     currentUserJoined: true,
-    oneOff: false,
+    oneOff: true,
     composite: false,
     payersRequisitesReady: true,
     createdAt: NOW,
@@ -54,9 +54,9 @@ export function mockEvent(status: EventResponse['status']): EventResponse {
   };
 }
 
-/** Позиции после загрузки чека (DRAFT). */
-export const MOCK_POSITIONS_DRAFT: PositionResponse[] = DINNER_ITEMS.slice(0, 3).map((item, i) =>
-  positionFromItem(item, i + 1),
+/** Позиции после загрузки двух чеков (DRAFT). */
+export const MOCK_POSITIONS_DRAFT: PositionResponse[] = DINNER_ITEMS.map((item, i) =>
+  positionFromItem(item, i + 1, { receiptId: i < 4 ? 1 : 2 }),
 );
 
 /** Экран выбора: невзятые / взятые порции как в EventSelectionScreen. */
@@ -67,11 +67,13 @@ export const MOCK_POSITIONS_PICKS: PositionResponse[] = [
     selectedBy: [{ userId: MOCK_IDS.anya, quantity: 2 }],
   }),
   positionFromItem(DINNER_ITEMS[3], 4, {
+    receiptId: 2,
     remainingQuantity: 1,
     mySelectedQuantity: 1,
     selectedBy: [{ userId: MOCK_IDS.anya, quantity: 1 }],
   }),
   positionFromItem(DINNER_ITEMS[2], 3, {
+    receiptId: 2,
     remainingQuantity: 0,
     mySelectedQuantity: 0,
     soldOut: true,
@@ -79,7 +81,7 @@ export const MOCK_POSITIONS_PICKS: PositionResponse[] = [
       { userId: MOCK_IDS.mark, quantity: 1 },
     ],
   }),
-  positionFromItem(DINNER_ITEMS[6], 7, { shared: true }),
+  positionFromItem(DINNER_ITEMS[6], 7, { receiptId: 2, shared: true }),
 ];
 
 export const MOCK_DEBTS_PAYER: DebtResponse[] = DINNER_TRANSFERS.map((share, index) => {

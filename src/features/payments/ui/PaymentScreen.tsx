@@ -255,6 +255,7 @@ export function PaymentScreen({
               <Button
                 type="button"
                 variant="secondary"
+                fullWidth
                 loading={uploading}
                 onClick={() => inputRef.current?.click()}
               >

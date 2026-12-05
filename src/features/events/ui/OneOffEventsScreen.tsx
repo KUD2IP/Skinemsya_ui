@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { PlayCircle, Plus, Receipt } from '@phosphor-icons/react';
+import { LinkSimple, PlayCircle, Plus, Receipt } from '@phosphor-icons/react';
 import type { EventStatus } from '@/shared/api';
 import {
   Badge,
@@ -15,12 +15,9 @@ import {
   SkeletonList,
   Stack,
 } from '@/shared/ui';
-import { eventStatusLabel, formatDateTime, haptics, useRefreshAnimation } from '@/shared/lib';
+import { eventStatusLabel, formatDateTimeShort, haptics, useRefreshAnimation } from '@/shared/lib';
 import { eventCapacityLabel } from '../model/eventRoster';
-import {
-  flattenPageItems,
-  useOneOffEventsInfiniteQuery,
-} from '../api/queries';
+import { flattenPageItems, useOneOffEventsInfiniteQuery } from '../api/queries';
 import { CreateOneOffEventSheet } from './CreateOneOffEventSheet';
 import * as css from './OneOffEventsScreen.css';
 
@@ -35,6 +32,23 @@ function statusTone(status: EventStatus): 'neutral' | 'warning' | 'brand' | 'suc
     case 'COMPLETED':
       return 'success';
   }
+}
+
+function EmptyEventsArtwork() {
+  return (
+    <div className={css.emptyArt} aria-hidden>
+      <div className={css.emptyReceipt}>
+        <span className={css.emptyReceiptTitle}>ПЯТНИЦА · УЖИН</span>
+        <span className={css.emptyReceiptLine} />
+        <span className={css.emptyReceiptLine} />
+        <span className={css.emptyReceiptLine} />
+      </div>
+      <span className={css.emptyLink}>
+        <Icon icon={LinkSimple} size="sm" />
+        Одна ссылка
+      </span>
+    </div>
+  );
 }
 
 export function OneOffEventsScreen() {
@@ -75,6 +89,7 @@ export function OneOffEventsScreen() {
   return (
     <Screen
       title="Сборы"
+      subtitle="Один счёт — одна ссылка"
       refreshing={refreshing && !isLoading}
       headerAction={<RefreshIconButton refreshing={refreshing} onRefresh={() => void refresh()} />}
     >
@@ -95,9 +110,9 @@ export function OneOffEventsScreen() {
         />
       ) : !events.length ? (
         <EmptyState
-          icon={<Icon icon={Receipt} size="lg" />}
-          title="Создайте разовый сбор"
-          description="Без отдельной группы: добавьте чек и пригласите участников по защищённой ссылке."
+          media={<EmptyEventsArtwork />}
+          title="Разделите один счёт"
+          description="Без новой группы: создайте сбор, добавьте чек и отправьте участникам ссылку."
           actions={
             <div className={css.emptyActions}>
               <Button
@@ -109,11 +124,11 @@ export function OneOffEventsScreen() {
               </Button>
               <Button
                 fullWidth
-                variant="secondary"
+                variant="ghost"
                 leftIcon={<Icon icon={PlayCircle} size="sm" />}
                 onClick={() => void navigate({ to: '/demo' })}
               >
-                Посмотреть, как это работает
+                Посмотреть пример
               </Button>
             </div>
           }
@@ -133,7 +148,7 @@ export function OneOffEventsScreen() {
           {events.length > 3 ? (
             <div className={css.searchWrap}>
               <Input
-                placeholder="Поиск…"
+                placeholder="Название сбора"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 aria-label="Поиск сбора"
@@ -152,11 +167,12 @@ export function OneOffEventsScreen() {
                 {filteredEvents.map((event) => (
                   <ListItem
                     key={event.id}
-                    leading={<Icon icon={Receipt} />}
                     title={event.name}
-                    subtitle={`${eventCapacityLabel(event)} · ${formatDateTime(event.updatedAt)}`}
+                    subtitle={`${eventCapacityLabel(event)} · ${formatDateTimeShort(event.updatedAt)}`}
                     trailing={
-                      <Badge tone={statusTone(event.status)}>{eventStatusLabel(event.status)}</Badge>
+                      <Badge tone={statusTone(event.status)}>
+                        {event.status === 'DISTRIBUTION' ? 'Выбор' : eventStatusLabel(event.status)}
+                      </Badge>
                     }
                     onClick={() => openEvent(event.id, event.groupId)}
                   />

@@ -41,7 +41,7 @@ export const iconButton = recipe({
       },
     },
     size: {
-      sm: { width: vars.size.controlSm, height: vars.size.controlSm },
+      sm: { width: vars.size.controlMd, height: vars.size.controlMd },
       md: { width: vars.size.controlMd, height: vars.size.controlMd },
     },
   },

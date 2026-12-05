@@ -47,8 +47,25 @@ export const name = style({
 });
 
 export const meta = style({
+  flex: '1 1 auto',
+  minWidth: 0,
   fontSize: vars.fontSize.bodySm,
+  lineHeight: vars.lineHeight.bodySm,
   color: vars.color.text.secondary,
+  whiteSpace: 'normal',
+});
+
+export const leftoverNote = style({
+  margin: 0,
+  fontSize: vars.fontSize.bodySm,
+  lineHeight: vars.lineHeight.bodySm,
+  color: vars.color.text.secondary,
+});
+
+export const mergedNote = style({
+  margin: 0,
+  fontSize: vars.fontSize.caption,
+  color: vars.color.warning,
 });
 
 export const qtyControls = style({
@@ -58,7 +75,7 @@ export const qtyControls = style({
 });
 
 export const qtyValue = style({
-  minWidth: 28,
+  minWidth: vars.space[6],
   textAlign: 'center',
   fontWeight: 600,
 });
@@ -66,30 +83,59 @@ export const qtyValue = style({
 export const qtyStepper = style({
   display: 'flex',
   alignItems: 'center',
-  gap: vars.space[2],
-  padding: `${vars.space[1]} ${vars.space[2]}`,
+  gap: 0,
+  padding: 0,
   borderRadius: vars.radius.md,
-  background: vars.color.bg.base,
+  background: vars.color.bg.inset,
   border: `1px solid ${vars.color.border.subtle}`,
   flexShrink: 0,
 });
 
 export const qtyBtn = style({
+  position: 'relative',
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  width: 28,
-  height: 28,
+  width: vars.size.controlSm,
+  height: vars.size.controlSm,
   padding: 0,
   border: 'none',
+  borderRadius: vars.radius.md,
   background: 'transparent',
   color: vars.color.text.primary,
-  fontSize: '1.25rem',
+  fontSize: vars.fontSize.h3,
   lineHeight: 1,
   cursor: 'pointer',
   selectors: {
+    '&::before': {
+      content: '',
+      position: 'absolute',
+      inset: `calc(${vars.space[2]} * -1)`,
+    },
     '&:disabled': { opacity: 0.35, cursor: 'not-allowed' },
+    '&:focus-visible': { outline: 'none', boxShadow: `0 0 0 2px ${vars.color.focusRing}` },
   },
+});
+
+export const rowShared = style({
+  background: vars.color.successBg,
+  borderColor: vars.color.green[600],
+});
+
+export const sharedMark = style({
+  flexShrink: 0,
+  fontSize: vars.fontSize.bodySm,
+  lineHeight: vars.lineHeight.bodySm,
+  fontWeight: 600,
+  color: vars.color.green[300],
+});
+
+export const shareDue = style({
+  marginLeft: 'auto',
+  fontSize: vars.fontSize.bodySm,
+  lineHeight: vars.lineHeight.bodySm,
+  color: vars.color.text.secondary,
+  whiteSpace: 'nowrap',
 });
 
 export const rowSoldOut = style({

@@ -14,16 +14,6 @@ export const screen = style({
   overflow: 'hidden',
 });
 
-export const glow = style({
-  position: 'absolute',
-  top: 0,
-  left: 0,
-  right: 0,
-  height: 'min(560px, 70vh)',
-  backgroundImage: vars.gradient.glowWash,
-  pointerEvents: 'none',
-});
-
 export const frame = style({
   position: 'relative',
   flex: 1,
@@ -125,14 +115,14 @@ export const body = recipe({
     display: 'flex',
     flexDirection: 'column',
     gap: vars.space[6],
-    padding: `${vars.space[6]} ${vars.space[5]} calc(${vars.space[6]} + var(--keyboard-inset, 0px))`,
+    padding: `0 ${vars.space[5]} calc(${vars.space[6]} + var(--keyboard-inset, 0px))`,
     '@media': {
       [`screen and (max-width: 359px)`]: {
         gap: vars.space[5],
-        padding: `${vars.space[6]} ${vars.space[4]} calc(${vars.space[5]} + var(--keyboard-inset, 0px))`,
+        padding: `0 ${vars.space[4]} calc(${vars.space[5]} + var(--keyboard-inset, 0px))`,
       },
       [breakpoints.md]: {
-        padding: `${vars.space[6]} ${vars.space[6]} calc(${vars.space[7]} + var(--keyboard-inset, 0px))`,
+        padding: `0 ${vars.space[6]} calc(${vars.space[7]} + var(--keyboard-inset, 0px))`,
       },
     },
   },
@@ -140,6 +130,13 @@ export const body = recipe({
     insetTop: {
       true: {
         paddingTop: `calc(${vars.layout.safeTop} + ${vars.space[5]})`,
+      },
+    },
+    locked: {
+      true: {
+        overflow: 'hidden',
+        touchAction: 'none',
+        overscrollBehavior: 'none',
       },
     },
   },

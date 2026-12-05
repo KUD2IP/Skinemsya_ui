@@ -22,16 +22,16 @@ export function LandingHero() {
         >
           <motion.p className={css.stamp} variants={reduced ? undefined : landingItem}>
             <span className={css.stampDot} aria-hidden />
-            {DINNER.when} · ужин на четверых
+            Новое · сборы без группы
           </motion.p>
           <motion.h1 className={css.title} variants={reduced ? undefined : landingItem}>
             <span className={css.titleLine}>Один ужин.</span>
             <span className={css.titleLine}>Четыре доли.</span>
-            <span className={css.titleAccent}>Ноль калькуляторов.</span>
+            <span className={css.titleAccent}>Без группы.</span>
           </motion.h1>
           <motion.p className={css.subtitle} variants={reduced ? undefined : landingItem}>
-            Загрузите чек или добавьте позиции вручную. Каждый отметит своё, а Скинемся покажет,
-            кому и сколько перевести. Прямо в Telegram.
+            Создайте разовый сбор и отправьте одну ссылку. Загрузите чек или добавьте позиции
+            вручную — каждый отметит своё, а Скинемся посчитает переводы.
           </motion.p>
           <motion.div className={css.ctaBlock} variants={reduced ? undefined : landingItem}>
             <LandingCta size="lg" showHint={false} fullWidth />

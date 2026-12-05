@@ -7,6 +7,8 @@ import * as css from './EventPositionsScreen.css';
 interface ReceiptGroupProps {
   title: string;
   fileIds?: number[];
+  /** Номер на превью, когда фото чека нет, например в демо. */
+  mark?: number;
   payer?: ReactNode;
   onDiscard?: () => void;
   discarding?: boolean;
@@ -16,6 +18,7 @@ interface ReceiptGroupProps {
 export function ReceiptGroup({
   title,
   fileIds,
+  mark,
   payer,
   onDiscard,
   discarding,
@@ -45,6 +48,8 @@ export function ReceiptGroup({
           >
             <FileThumb fileId={photos[0]} className={css.receiptThumbImg} />
           </button>
+        ) : mark != null ? (
+          <span className={css.exampleMark}>{mark}</span>
         ) : null}
         <div className={css.receiptMeta}>
           <span className={css.groupTitle}>{title}</span>

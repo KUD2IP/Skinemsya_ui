@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { RefreshBar } from '@/shared/ui/RefreshBar';
 import * as css from './Screen.css';
 
@@ -10,6 +10,8 @@ export interface ScreenProps {
   headerAction?: ReactNode;
   /** Фоновое обновление данных — полоска в верхней safe-area. */
   refreshing?: boolean;
+  /** Пока чек читается, экран не листается. */
+  scrollLocked?: boolean;
   children: ReactNode;
 }
 
@@ -31,11 +33,29 @@ export function Screen({
   headerLeading,
   headerAction,
   refreshing = false,
+  scrollLocked = false,
   children,
 }: ScreenProps) {
   const showHeader =
     title != null || subtitle != null || headerLeading != null || headerAction != null;
   const headerRef = useRef<HTMLElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (scrollLocked && bodyRef.current) bodyRef.current.scrollTop = 0;
+  }, [scrollLocked]);
+
+  useEffect(() => {
+    const node = bodyRef.current;
+    if (!node || !scrollLocked) return;
+    const block = (event: Event) => event.preventDefault();
+    node.addEventListener('touchmove', block, { passive: false });
+    node.addEventListener('wheel', block, { passive: false });
+    return () => {
+      node.removeEventListener('touchmove', block);
+      node.removeEventListener('wheel', block);
+    };
+  }, [scrollLocked]);
 
   useLayoutEffect(() => {
     const header = headerRef.current;
@@ -56,7 +76,6 @@ export function Screen({
   return (
     <div className={css.screen}>
       <RefreshBar active={refreshing} />
-      <div className={css.glow} aria-hidden />
       <div className={css.frame}>
         {showHeader ? (
           <header ref={headerRef} className={css.header}>
@@ -74,7 +93,9 @@ export function Screen({
             ) : null}
           </header>
         ) : null}
-        <div className={css.body({ insetTop: !showHeader })}>{children}</div>
+        <div ref={bodyRef} className={css.body({ insetTop: !showHeader, locked: scrollLocked })}>
+          {children}
+        </div>
       </div>
     </div>
   );

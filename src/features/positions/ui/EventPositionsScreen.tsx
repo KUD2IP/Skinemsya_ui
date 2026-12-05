@@ -125,6 +125,7 @@ export function EventPositionsScreen({
   const [confirmSecond, setConfirmSecond] = useState(false);
   const [pendingPhotos, setPendingPhotos] = useState<File[]>([]);
   const [exampleOpen, setExampleOpen] = useState(false);
+  const [discardingManual, setDiscardingManual] = useState(false);
   const openPicker = useRef<(() => void) | null>(null);
   const bindOpen = useCallback((open: () => void) => {
     openPicker.current = open;
@@ -259,6 +260,24 @@ export function EventPositionsScreen({
     }
   };
 
+  const handleDiscardManual = async () => {
+    const ids = (positions ?? []).filter((position) => position.receiptId == null).map((position) => position.id);
+    if (ids.length === 0) return;
+    setDiscardingManual(true);
+    try {
+      for (const id of ids) {
+        await deletePosition.mutateAsync(id);
+      }
+      haptics.success();
+      toast.success('Позиции удалены');
+    } catch (error) {
+      haptics.error();
+      toast.error(isApiError(error) ? error.message : 'Не удалось удалить позиции');
+    } finally {
+      setDiscardingManual(false);
+    }
+  };
+
   const handleDiscard = async (receiptId: number) => {
     try {
       await discardReceipt.mutateAsync(receiptId);
@@ -388,7 +407,13 @@ export function EventPositionsScreen({
           );
         })}
         {manual.length > 0 ? (
-          <ReceiptGroup title="Без чека">{manual.map((position) => renderPosition(position))}</ReceiptGroup>
+          <ReceiptGroup
+            title="Вручную"
+            discarding={discardingManual}
+            onDiscard={event.status === 'DRAFT' ? () => void handleDiscardManual() : undefined}
+          >
+            {manual.map((position) => renderPosition(position))}
+          </ReceiptGroup>
         ) : null}
       </>
     );
@@ -400,6 +425,7 @@ export function EventPositionsScreen({
       subtitle={eventStatusLabel(event.status)}
       headerLeading={<EventListBack groupId={groupId} oneOff={event.oneOff} />}
       refreshing={refreshing && !isLoading}
+      scrollLocked={parsing}
       headerAction={<RefreshIconButton refreshing={refreshing} onRefresh={() => void refresh()} />}
     >
       {isLoading ? (
@@ -419,7 +445,7 @@ export function EventPositionsScreen({
           }
         />
       ) : (
-        <div className={css.page}>
+        <div className={parsing ? css.pageFill : css.page}>
           {parsing ? <ReceiptParseStage /> : null}
           <div className={parsing ? css.screenBodyHidden : css.screenBody}>
             <EventCapacityBar event={event} currentUserId={currentUserId} />
@@ -471,7 +497,7 @@ export function EventPositionsScreen({
                 {subscription.data && !subscription.data.active && subscription.data.freeParsesRemaining > 0
                   ? '3 удачных разбора бесплатно. Если фото не разобралось, попытка остаётся.'
                   : event.composite
-                    ? 'Каждый загружает свой чек. Кто платил, будет на его карточке.'
+                    ? 'Каждый загружает свой чек. На карточке чека укажите, кто его оплатил.'
                     : 'Длинный чек можно снять несколькими фото сверху вниз'}
               </p>
             )}

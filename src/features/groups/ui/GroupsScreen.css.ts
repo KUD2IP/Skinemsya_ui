@@ -40,11 +40,30 @@ export const groupMeta = style({
 });
 
 export const actionsRow = style({
-  display: 'flex',
-  flexWrap: 'wrap',
+  display: 'grid',
+  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
   gap: vars.space[3],
+  alignItems: 'stretch',
+});
+
+export const pairButton = style({
+  selectors: {
+    '&&': {
+      width: '100%',
+      height: 'auto',
+      minHeight: vars.size.controlMd,
+      paddingInline: vars.space[3],
+      whiteSpace: 'normal',
+      textAlign: 'center',
+    },
+  },
 });
 
 export const dangerZone = style({
   marginTop: vars.space[4],
+  textAlign: 'center',
+});
+
+export const dangerAction = style({
+  color: vars.color.danger,
 });

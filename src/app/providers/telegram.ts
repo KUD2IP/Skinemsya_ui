@@ -15,7 +15,7 @@ import {
   setMiniAppHeaderColor,
 } from '@telegram-apps/sdk-react';
 
-const APP_BG = '#0A0F0D';
+const APP_BG = '#101B16';
 
 function enterFullscreen() {
   try {

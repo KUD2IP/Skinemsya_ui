@@ -46,7 +46,8 @@ export const stage = style({
   alignItems: 'center',
   justifyContent: 'center',
   gap: vars.space[8],
-  minHeight: 'calc(100dvh - 148px)',
+  flex: '1 1 auto',
+  minHeight: 0,
   paddingBlock: vars.space[8],
 });
 

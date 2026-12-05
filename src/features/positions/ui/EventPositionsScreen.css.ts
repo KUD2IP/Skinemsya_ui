@@ -24,6 +24,7 @@ export const header = style({
 });
 
 export const nameBlock = style({
+  flex: 1,
   minWidth: 0,
   display: 'flex',
   flexDirection: 'column',
@@ -46,7 +47,9 @@ export const sharedLabel = style({
 
 export const meta = style({
   fontSize: vars.fontSize.bodySm,
+  lineHeight: vars.lineHeight.bodySm,
   color: vars.color.text.secondary,
+  whiteSpace: 'normal',
 });
 
 export const price = style({
@@ -58,15 +61,31 @@ export const price = style({
 
 export const actions = style({
   display: 'grid',
-  gridTemplateColumns: 'repeat(3, 1fr)',
+  gridTemplateColumns: 'minmax(0, 1fr) auto auto',
+  alignItems: 'center',
   gap: vars.space[2],
+  paddingTop: vars.space[2],
+  borderTop: `1px solid ${vars.color.border.subtle}`,
 });
 
 export const actionButton = style({
   minWidth: 0,
 });
 
+export const deleteAction = style({
+  color: vars.color.text.muted,
+  selectors: {
+    '&:hover:not(:disabled)': { color: vars.color.danger },
+  },
+});
+
 export const lowConfidence = style({
+  fontSize: vars.fontSize.caption,
+  color: vars.color.warning,
+});
+
+export const mergedNote = style({
+  margin: 0,
   fontSize: vars.fontSize.caption,
   color: vars.color.warning,
 });
@@ -81,6 +100,14 @@ export const lowConfidenceRow = style({
 export const page = style({
   display: 'flex',
   flexDirection: 'column',
+});
+
+export const pageFill = style({
+  flex: 1,
+  minHeight: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  overflow: 'hidden',
 });
 
 const stickyActionBarInset = `calc(${vars.size.controlMd} + ${vars.space[8]} + ${vars.space[7]} + ${vars.space[4]} + ${vars.space[4]} + ${vars.layout.safeBottom})`;
@@ -129,13 +156,17 @@ export const bannerError = style([
 ]);
 
 export const uploadRow = style({
-  display: 'flex',
+  display: 'grid',
+  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
   gap: vars.space[3],
 });
 
 export const uploadAction = style({
-  flex: '1 1 0',
+  width: '100%',
   minWidth: 0,
+  selectors: {
+    '&&': { paddingInline: vars.space[3] },
+  },
 });
 
 export const modeRow = style({
@@ -147,9 +178,10 @@ export const modeRow = style({
 });
 
 export const exampleLink = style({
+  minHeight: vars.size.controlMd,
   border: 'none',
   background: 'none',
-  padding: 0,
+  padding: `0 ${vars.space[2]}`,
   font: 'inherit',
   fontSize: vars.fontSize.bodySm,
   lineHeight: vars.lineHeight.bodySm,

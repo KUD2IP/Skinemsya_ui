@@ -66,19 +66,17 @@ export function ProfileScreen() {
           />
         ) : (
           <Stack gap={6}>
-            <Card variant="hero" padding="lg">
-              <div className={css.heroRow}>
-                <Avatar
-                  size="lg"
-                  name={user.displayName}
-                  src={user.photoUrl || telegramPhotoUrl()}
-                />
-                <Stack gap={1} flex={1}>
-                  <span className={css.heroName}>{user.displayName}</span>
-                  <span className={css.heroMeta}>Telegram ID: {user.telegramUserId}</span>
-                </Stack>
-              </div>
-            </Card>
+            <div className={css.heroRow}>
+              <Avatar
+                size="lg"
+                name={user.displayName}
+                src={user.photoUrl || telegramPhotoUrl()}
+              />
+              <Stack gap={1} flex={1}>
+                <span className={css.heroName}>{user.displayName}</span>
+                <span className={css.heroMeta}>Аккаунт Telegram</span>
+              </Stack>
+            </div>
 
             <Stack gap={3}>
               <span className={css.sectionLabel}>Реквизиты</span>

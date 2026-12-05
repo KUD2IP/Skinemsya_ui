@@ -37,10 +37,10 @@ export function initials(name: string | null | undefined): string {
 }
 
 const EVENT_STATUS_LABELS: Record<EventStatus, string> = {
-  DRAFT: 'Создаётся',
-  DISTRIBUTION: 'Создан',
-  CALCULATED: 'Создан',
-  COMPLETED: 'Закрыт',
+  DRAFT: 'Подготовка',
+  DISTRIBUTION: 'Выбор позиций',
+  CALCULATED: 'Переводы',
+  COMPLETED: 'Завершён',
 };
 
 const DEBT_STATUS_LABELS: Record<DebtStatus, string> = {
@@ -74,6 +74,18 @@ export function formatDateTime(iso: string): string {
   })
     .format(date)
     .replace(/\sг\.,\s/u, ' г. ');
+}
+
+export function formatDateTimeShort(iso: string): string {
+  const date = new Date(iso);
+  const currentYear = new Date().getFullYear();
+  return new Intl.DateTimeFormat('ru-RU', {
+    day: 'numeric',
+    month: 'short',
+    year: date.getFullYear() === currentYear ? undefined : 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
 }
 
 /** Относительное время («3 дня назад»). */

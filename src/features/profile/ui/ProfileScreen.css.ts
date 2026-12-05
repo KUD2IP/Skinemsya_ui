@@ -5,6 +5,8 @@ export const heroRow = style({
   display: 'flex',
   alignItems: 'center',
   gap: vars.space[5],
+  padding: `${vars.space[2]} ${vars.space[1]} ${vars.space[4]}`,
+  borderBottom: `1px solid ${vars.color.border.subtle}`,
 });
 
 export const heroName = style({

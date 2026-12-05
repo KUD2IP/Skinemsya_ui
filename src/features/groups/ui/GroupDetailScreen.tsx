@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { PencilSimple, SignOut, Trash, UserPlus } from '@phosphor-icons/react';
+import { PencilSimple, Plus, SignOut, Trash, UserPlus } from '@phosphor-icons/react';
 import { groupKeys, useDeleteGroup, useGroupQuery, useLeaveGroup } from '../api/queries';
 import { eventKeys } from '@/features/events/api/queries';
 import { LEAVE_BLOCKED_BY_TRANSFER } from '@/features/events/model/eventRoster';
@@ -136,33 +136,46 @@ export function GroupDetailScreen({
       ) : (
         <>
           <Stack gap={6}>
-            <div className={css.actionsRow}>
-              {isOwner ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  leftIcon={<Icon icon={PencilSimple} size="sm" />}
-                  onClick={() => openSheet(() => setEditing(true))}
-                >
-                  Переименовать
-                </Button>
-              ) : null}
-              {canAddMember ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  leftIcon={<Icon icon={UserPlus} size="sm" />}
-                  onClick={() => openSheet(() => setAddingMember(true))}
-                >
-                  Участник
-                </Button>
-              ) : null}
-              <Button type="button" size="sm" onClick={() => openSheet(onCreateEvent)}>
+            <Stack gap={3}>
+              <Button
+                type="button"
+                fullWidth
+                leftIcon={<Icon icon={Plus} size="sm" weight="bold" />}
+                onClick={() => openSheet(onCreateEvent)}
+              >
                 Новый сбор
               </Button>
-            </div>
+              {isOwner || canAddMember ? (
+                <div className={isOwner && canAddMember ? css.actionsRow : undefined}>
+                  {isOwner ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      fullWidth
+                      className={isOwner && canAddMember ? css.pairButton : undefined}
+                      leftIcon={<Icon icon={PencilSimple} size="sm" />}
+                      onClick={() => openSheet(() => setEditing(true))}
+                    >
+                      Переименовать
+                    </Button>
+                  ) : null}
+                  {canAddMember ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      fullWidth
+                      className={isOwner && canAddMember ? css.pairButton : undefined}
+                      leftIcon={<Icon icon={UserPlus} size="sm" />}
+                      onClick={() => openSheet(() => setAddingMember(true))}
+                    >
+                      Добавить участника
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
+            </Stack>
 
             <GroupMembersPreview groupId={groupId} groupType={group.type} />
 
@@ -172,8 +185,9 @@ export function GroupDetailScreen({
               <div className={css.dangerZone}>
                 <Button
                   type="button"
-                  variant="secondary"
+                  variant="ghost"
                   fullWidth
+                  className={css.dangerAction}
                   leftIcon={<Icon icon={Trash} size="sm" />}
                   onClick={() => openSheet(() => setConfirmDelete(true))}
                 >
@@ -184,8 +198,9 @@ export function GroupDetailScreen({
               <div className={css.dangerZone}>
                 <Button
                   type="button"
-                  variant="secondary"
+                  variant="ghost"
                   fullWidth
+                  className={css.dangerAction}
                   leftIcon={<Icon icon={SignOut} size="sm" />}
                   onClick={() =>
                     openSheet(() => {

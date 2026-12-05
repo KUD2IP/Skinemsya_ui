@@ -7,10 +7,10 @@ import { createGlobalTheme } from '@vanilla-extract/css';
 export const vars = createGlobalTheme(':root', {
   color: {
     bg: {
-      base: '#0A0F0D',
-      surface: '#101714',
-      elevated: '#16201C',
-      inset: '#0C120F',
+      base: '#101B16',
+      surface: '#14221B',
+      elevated: '#1A2A21',
+      inset: '#0D1712',
       overlay: 'rgba(6, 10, 8, 0.72)',
     },
     border: {
@@ -60,7 +60,7 @@ export const vars = createGlobalTheme(':root', {
   },
   gradient: {
     brand: 'linear-gradient(135deg, #21A038 0%, #2FD37A 100%)',
-    surface: 'linear-gradient(180deg, #16201C 0%, #101714 100%)',
+    surface: 'linear-gradient(180deg, #1A2A21 0%, #14221B 100%)',
     glowSpot: 'radial-gradient(circle at 50% 0%, rgba(47,211,122,0.18), transparent 70%)',
     /** Длинное свечение шапки. Конечный цвет — тот же зелёный с нулевой альфой, чтобы край не темнел в чёрный и не обрезался полосой. */
     glowWash:

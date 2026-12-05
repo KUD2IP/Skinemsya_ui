@@ -48,11 +48,9 @@ export const inner = style({
   width: '100%',
   maxWidth: vars.layout.contentMaxWidth,
   gap: vars.space[2],
-  padding: vars.space[2],
-  background: vars.color.bg.surface,
-  border: `1px solid ${vars.color.border.subtle}`,
-  borderRadius: vars.radius.xl,
-  boxShadow: vars.shadow.lg,
+  padding: `${vars.space[2]} 0 0`,
+  background: vars.color.bg.base,
+  borderTop: `1px solid ${vars.color.border.subtle}`,
   vars: {
     '--tab-gap': vars.space[2],
   },
@@ -65,7 +63,7 @@ export const tabLink = style({
   alignItems: 'stretch',
   justifyContent: 'center',
   minHeight: vars.size.controlMd,
-  borderRadius: vars.radius.lg,
+  borderRadius: vars.radius.md,
   textDecoration: 'none',
   selectors: {
     '&:focus-visible': {
@@ -77,13 +75,12 @@ export const tabLink = style({
 
 export const tabIndicator = style({
   position: 'absolute',
-  top: vars.space[2],
-  bottom: vars.space[2],
+  top: 0,
   left: vars.space[2],
   width: `calc((100% - ${vars.space[2]} * 4) / 3)`,
-  borderRadius: vars.radius.lg,
-  background: vars.color.green[900],
-  boxShadow: `inset 0 0 0 1px ${vars.color.border.subtle}`,
+  height: vars.space[1],
+  borderRadius: vars.radius.full,
+  background: vars.color.accent,
   pointerEvents: 'none',
   transition: `transform ${vars.motion.durationBase} ${vars.motion.easeStandard}`,
 });

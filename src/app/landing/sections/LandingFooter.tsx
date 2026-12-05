@@ -56,7 +56,7 @@ export function LandingFooter() {
             <span className={css.brandName}>Скинемся</span>
           </a>
           <p className={css.brandText}>
-            Один чек, понятные доли и подтверждённые переводы. Всё внутри Telegram.
+            Один или несколько чеков, понятные доли и подтверждённые переводы. Всё внутри Telegram.
           </p>
         </div>
 

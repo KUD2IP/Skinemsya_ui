@@ -48,6 +48,7 @@ export function GroupsScreen() {
   return (
     <Screen
       title="Группы"
+      subtitle="Для постоянных компаний"
       refreshing={refreshing && !isLoading}
       headerAction={<RefreshIconButton refreshing={refreshing} onRefresh={() => void refresh()} />}
     >

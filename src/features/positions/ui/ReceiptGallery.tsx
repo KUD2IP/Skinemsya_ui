@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Receipt } from '@phosphor-icons/react';
 import { FileBody, loadFilePreview } from '@/features/files/ui/FilePreview';
-import { Button, Sheet, Stack } from '@/shared/ui';
+import { Button, Icon, Sheet, Stack } from '@/shared/ui';
 import * as css from './ReceiptGallery.css';
 
 export interface ReceiptGalleryItem {
@@ -38,11 +39,16 @@ export function ReceiptGallery({ receipts, onDiscard, discardPendingId }: Receip
 
   return (
     <>
-      <div>
-        <Button type="button" variant="secondary" size="sm" onClick={() => setOpen(true)}>
-          Посмотреть чек
-        </Button>
-      </div>
+      <Button
+        type="button"
+        variant="secondary"
+        fullWidth
+        className={css.openButton}
+        leftIcon={<Icon icon={Receipt} size="sm" />}
+        onClick={() => setOpen(true)}
+      >
+        {receipts.length > 1 ? `Чеки сбора · ${receipts.length}` : 'Посмотреть чек'}
+      </Button>
       <Sheet
         open={open}
         onOpenChange={setOpen}

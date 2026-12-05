@@ -38,7 +38,7 @@ export const button = recipe({
         backgroundColor: vars.color.green[500],
         backgroundImage: 'none',
         color: vars.color.text.inverse,
-        boxShadow: vars.shadow.glow,
+        boxShadow: vars.shadow.sm,
         '@media': {
           '(hover: hover)': {
             selectors: { '&:hover:not(:disabled)': { backgroundColor: vars.color.brandHover } },
@@ -81,7 +81,7 @@ export const button = recipe({
       },
     },
     size: {
-      sm: { height: vars.size.controlSm, paddingInline: vars.space[5], borderRadius: vars.radius.md, fontSize: vars.fontSize.bodySm },
+      sm: { height: vars.size.controlMd, paddingInline: vars.space[5], borderRadius: vars.radius.md, fontSize: vars.fontSize.bodySm },
       md: { height: vars.size.controlMd, paddingInline: vars.space[6] },
       lg: { height: vars.size.controlLg, paddingInline: vars.space[7] },
     },

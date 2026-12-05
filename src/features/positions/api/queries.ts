@@ -14,6 +14,11 @@ export const positionKeys = {
   byEvent: (eventId: number) => [...positionKeys.all, 'event', eventId] as const,
 };
 
+export const receiptKeys = {
+  all: ['receipts'] as const,
+  byEvent: (eventId: number) => [...receiptKeys.all, 'event', eventId] as const,
+};
+
 export function usePositionsQuery(eventId: number, options?: { refetchInterval?: number | false }) {
   return useQuery({
     queryKey: positionKeys.byEvent(eventId),
@@ -59,6 +64,7 @@ export function useUpdatePosition(eventId: number) {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: positionKeys.byEvent(eventId) });
+      void queryClient.invalidateQueries({ queryKey: receiptKeys.byEvent(eventId) });
     },
   });
 }
@@ -90,6 +96,7 @@ export function useDeletePosition(eventId: number) {
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey });
+      void queryClient.invalidateQueries({ queryKey: receiptKeys.byEvent(eventId) });
     },
   });
 }
@@ -161,11 +168,6 @@ export function useUnmarkShared(eventId: number) {
     },
   });
 }
-
-export const receiptKeys = {
-  all: ['receipts'] as const,
-  byEvent: (eventId: number) => [...receiptKeys.all, 'event', eventId] as const,
-};
 
 export function useEventReceiptsQuery(eventId: number) {
   return useQuery({

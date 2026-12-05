@@ -53,7 +53,7 @@ export function LandingReceipt({ limit, className }: LandingReceiptProps) {
         <span className={css.totalValue}>{formatMoney(DINNER.total)}</span>
       </motion.div>
       <motion.p className={css.footnote} variants={reduced ? undefined : receiptLine}>
-        Общие позиции делятся на всех
+        2 чека · общие позиции делятся на всех
       </motion.p>
     </motion.div>
   );

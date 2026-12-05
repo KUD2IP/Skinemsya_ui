@@ -10,14 +10,17 @@ export const root = style({
   padding: `${vars.space[9]} ${vars.space[6]}`,
 });
 
+export const media = style({
+  width: '100%',
+  marginBottom: vars.space[3],
+});
+
 export const iconWrap = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  width: '72px',
-  height: '72px',
-  borderRadius: vars.radius.full,
-  background: vars.color.green[900],
+  width: vars.size.avatarLg,
+  height: vars.size.avatarLg,
   color: vars.color.green[300],
   marginBottom: vars.space[2],
 });
@@ -31,6 +34,7 @@ export const title = style({
 
 export const description = style({
   fontSize: vars.fontSize.body,
+  lineHeight: vars.lineHeight.body,
   color: vars.color.text.secondary,
   maxWidth: '320px',
 });

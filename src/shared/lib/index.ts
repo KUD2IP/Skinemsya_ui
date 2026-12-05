@@ -30,6 +30,7 @@ export {
   formatPhone,
   initials,
   formatDateTime,
+  formatDateTimeShort,
   formatRelativeTime,
   formatRelativeTimeShort,
   avatarToneFromSeed,

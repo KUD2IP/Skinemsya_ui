@@ -1,6 +1,4 @@
-import type { ReactNode } from 'react';
-import { DotsThreeVertical, X } from '@phosphor-icons/react';
-import { LandingIcon } from './LandingIcon';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { DINNER } from '../lib/storyData';
 import * as css from './LandingPhone.css';
 
@@ -44,8 +42,58 @@ function StatusIcons() {
   );
 }
 
-/** Корпус iPhone: титановая рамка, Dynamic Island, статусбар iOS и шапка Telegram Mini App. */
+/** Вписывает экран в кадр: мини-приложение открывается на весь телефон, без обрезки снизу. */
+function useFrameScale(content: ReactNode) {
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const scalerRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current;
+    const scaler = scalerRef.current;
+    if (!viewport || !scaler) return;
+
+    let measuring = false;
+
+    const fit = () => {
+      if (measuring) return;
+      const styles = getComputedStyle(viewport);
+      const available =
+        viewport.clientHeight - parseFloat(styles.paddingTop) - parseFloat(styles.paddingBottom);
+      if (available <= 0) return;
+
+      measuring = true;
+      scaler.style.transform = 'none';
+      scaler.style.width = '100%';
+      const needed = scaler.scrollHeight;
+      const next = needed > available + 1 ? Math.round((available / needed) * 1000) / 1000 : 1;
+      if (next < 1) {
+        scaler.style.width = `${100 / next}%`;
+        scaler.style.transform = `scale(${next})`;
+      } else {
+        scaler.style.width = '';
+        scaler.style.transform = '';
+      }
+      setScale((current) => (current === next ? current : next));
+      requestAnimationFrame(() => {
+        measuring = false;
+      });
+    };
+
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(viewport);
+    observer.observe(scaler);
+    return () => observer.disconnect();
+  }, [content]);
+
+  return { viewportRef, scalerRef, scale };
+}
+
+/** Корпус iPhone: титановая рамка, Dynamic Island и статусбар. Шапка Telegram не рисуется — приложение на весь экран. */
 export function LandingPhone({ children }: LandingPhoneProps) {
+  const { viewportRef, scalerRef, scale } = useFrameScale(children);
+
   return (
     <div className={css.device} aria-hidden {...{ inert: '' }}>
       <span className={css.btnAction} />
@@ -65,24 +113,22 @@ export function LandingPhone({ children }: LandingPhoneProps) {
               <StatusIcons />
             </div>
           </div>
+        </div>
 
-          <div className={css.chrome}>
-            <span className={css.chromeClose}>
-              <LandingIcon className={css.chromeIcon} icon={X} size="sm" />
-            </span>
-            <div className={css.chromeTitles}>
-              <span className={css.chromeTitle}>Скинемся</span>
-              <span className={css.chromeCaption}>мини-приложение</span>
-            </div>
-            <span className={css.chromeMore}>
-              <LandingIcon className={css.chromeIcon} icon={DotsThreeVertical} size="sm" />
-            </span>
+        <div className={css.content} ref={viewportRef}>
+          <div
+            ref={scalerRef}
+            className={css.scaler}
+            style={
+              scale < 1
+                ? { width: `${100 / scale}%`, transform: `scale(${scale})` }
+                : undefined
+            }
+          >
+            {children}
           </div>
         </div>
 
-        <div className={css.content}>{children}</div>
-
-        <span className={css.fade} />
         <span className={css.homeBar} />
       </div>
     </div>

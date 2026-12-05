@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import type { EventResponse, PositionResponse } from '@/shared/api';
+import type { EventResponse, PositionResponse, ReceiptResponse } from '@/shared/api';
 import { positionKeys, receiptKeys, useEventReceiptsQuery, usePositionsQuery } from '@/features/positions/api/queries';
 import { eventKeys } from '@/features/events/api/queries';
-import { ReceiptGallery } from '@/features/positions/ui/ReceiptGallery';
+import { ReceiptGroup } from '@/features/positions/ui/ReceiptGroup';
 import { PaymentScreen } from '@/features/payments/ui/PaymentScreen';
 import { debtKeys, useParticipantsStatusQuery, useEventDebtsQuery } from '@/features/debts/api/queries';
 import { isApiError } from '@/shared/api';
@@ -55,6 +55,140 @@ function isSoldOut(position: PositionResponse, currentUserId?: number): boolean 
   const remaining = remainingFor(position, currentUserId);
   const mine = position.mySelectedQuantity ?? 0;
   return remaining <= 0 && mine <= 0;
+}
+
+function receiptPhotos(receipt: ReceiptResponse | undefined): number[] | undefined {
+  if (!receipt) return undefined;
+  if (receipt.fileIds && receipt.fileIds.length > 0) return receipt.fileIds;
+  return [receipt.fileId];
+}
+
+function SelectionReceiptGroups({
+  positions,
+  receipts,
+  currentUserId,
+  payerId,
+  participantCount,
+  quantities,
+  onAdjust,
+}: {
+  positions: PositionResponse[];
+  receipts: ReceiptResponse[];
+  currentUserId?: number;
+  payerId?: number | null;
+  participantCount: number;
+  quantities: Record<number, number>;
+  onAdjust: (positionId: number, delta: number, max: number) => void;
+}) {
+  const byReceipt = new Map<number, PositionResponse[]>();
+  const manual: PositionResponse[] = [];
+  for (const position of positions) {
+    if (position.receiptId == null) {
+      manual.push(position);
+      continue;
+    }
+    const lines = byReceipt.get(position.receiptId) ?? [];
+    lines.push(position);
+    byReceipt.set(position.receiptId, lines);
+  }
+
+  const orderedIds = [
+    ...receipts.map((receipt) => receipt.id).filter((id) => byReceipt.has(id)),
+    ...[...byReceipt.keys()].filter((id) => !receipts.some((receipt) => receipt.id === id)),
+  ];
+  const numbered = orderedIds.length > 1;
+  const receiptById = new Map(receipts.map((receipt) => [receipt.id, receipt]));
+
+  const renderLine = (position: PositionResponse) => {
+    if (position.shared) {
+      return (
+        <div key={position.id} className={`${css.row} ${css.rowShared}`}>
+          <div className={css.rowTop}>
+            <span className={css.name}>{position.name}</span>
+            <span className={css.price}>{formatMoney(position.totalPriceKopecks)}</span>
+          </div>
+          <div className={css.rowBottom}>
+            <span className={css.sharedMark}>На всех</span>
+            <span className={css.shareDue}>
+              {formatMoney(sharedShareKopecks(position.totalPriceKopecks, participantCount))} с вас
+            </span>
+          </div>
+          {position.linesMerged ? <p className={css.mergedNote}>Одинаковые позиции объединены в одну</p> : null}
+        </div>
+      );
+    }
+
+    const qty = quantities[position.id] ?? 0;
+    const max = remainingFor(position, currentUserId);
+    const soldOut = isSoldOut(position, currentUserId);
+    const leftover = leftoverQuantity(position);
+    const yours = leftover > 0 && currentUserId === payerId;
+    return (
+      <div key={position.id} className={soldOut ? `${css.row} ${css.rowSoldOut}` : css.row}>
+        <div className={css.rowTop}>
+          <span className={soldOut ? css.nameSoldOut : css.name}>{position.name}</span>
+          <span className={css.price}>{formatMoney(position.totalPriceKopecks)}</span>
+        </div>
+        <div className={css.rowBottom}>
+          <span className={css.meta}>
+            {formatMoney(positionUnitPriceKopecks(position))}/шт · {soldOut ? 'разобрали' : `осталось ${max}`}
+          </span>
+          {!soldOut ? (
+            <div className={css.qtyStepper}>
+              <button
+                type="button"
+                className={css.qtyBtn}
+                aria-label="Меньше"
+                disabled={qty <= 0}
+                onClick={() => onAdjust(position.id, -1, max)}
+              >
+                −
+              </button>
+              <span className={css.qtyValue}>{qty}</span>
+              <button
+                type="button"
+                className={css.qtyBtn}
+                aria-label="Больше"
+                disabled={qty >= max}
+                onClick={() => onAdjust(position.id, 1, max)}
+              >
+                +
+              </button>
+            </div>
+          ) : null}
+        </div>
+        {position.linesMerged ? <p className={css.mergedNote}>Одинаковые позиции объединены в одну</p> : null}
+        {yours ? <p className={css.leftoverNote}>невзятое остается вам</p> : null}
+      </div>
+    );
+  };
+
+  const renderGroup = (title: string, fileIds: number[] | undefined, lines: PositionResponse[]) => {
+    const selectable = sortSelectablePositions(
+      lines.filter((position) => !position.shared),
+      currentUserId,
+    );
+    const shared = lines.filter((position) => position.shared);
+    return (
+      <ReceiptGroup key={title} title={title} fileIds={fileIds}>
+        {selectable.map(renderLine)}
+        {shared.map(renderLine)}
+      </ReceiptGroup>
+    );
+  };
+
+  return (
+    <>
+      {orderedIds.map((id, index) =>
+        renderGroup(
+          numbered ? `Чек ${index + 1}` : 'Чек',
+          receiptPhotos(receiptById.get(id)),
+          byReceipt.get(id) ?? [],
+        ),
+      )}
+      {manual.length > 0 ? renderGroup('Вручную', undefined, manual) : null}
+    </>
+  );
 }
 
 function sortSelectablePositions(
@@ -139,11 +273,6 @@ export function EventSelectionScreen({
   }, [currentUserId, positions]);
 
   const participantCount = event.expectedParticipantCount;
-
-  const nonSharedPositions = useMemo(
-    () => sortSelectablePositions((positions ?? []).filter((p) => !p.shared), currentUserId),
-    [currentUserId, positions],
-  );
 
   const totalKopecks = useMemo(() => {
     if (!positions) return 0;
@@ -338,80 +467,16 @@ export function EventSelectionScreen({
           <ContextHint id="selection">
             Выберите свои позиции. Общие делятся автоматически, а итог виден до подтверждения.
           </ContextHint>
-          {receipts?.length ? <ReceiptGallery receipts={receipts} /> : null}
           <div className={css.body}>
-            {nonSharedPositions.map((position) => {
-              const qty = quantities[position.id] ?? 0;
-              const max = remainingFor(position, currentUserId);
-              const soldOut = isSoldOut(position, currentUserId);
-              const totalUnits = Math.floor(position.quantity);
-              const leftover = leftoverQuantity(position);
-              const leftoverHint =
-                leftover > 0 && currentUserId === event.payerId
-                  ? `осталось ${max} из ${totalUnits} · невзятое останется вам`
-                  : `осталось ${max} из ${totalUnits}`;
-              return (
-                <div
-                  key={position.id}
-                  className={soldOut ? `${css.row} ${css.rowSoldOut}` : css.row}
-                >
-                  <div className={css.rowTop}>
-                    <span className={soldOut ? css.nameSoldOut : css.name}>{position.name}</span>
-                    <span className={css.price}>{formatMoney(position.totalPriceKopecks)}</span>
-                  </div>
-                  <div className={css.rowBottom}>
-                    <span className={css.meta}>
-                      {formatMoney(positionUnitPriceKopecks(position))}/шт ·{' '}
-                      {soldOut ? 'разобрали' : leftoverHint}
-                    </span>
-                    {!soldOut ? (
-                      <div className={css.qtyStepper}>
-                        <button
-                          type="button"
-                          className={css.qtyBtn}
-                          aria-label="Меньше"
-                          disabled={qty <= 0}
-                          onClick={() => adjustQty(position.id, -1, max)}
-                        >
-                          −
-                        </button>
-                        <span className={css.qtyValue}>{qty}</span>
-                        <button
-                          type="button"
-                          className={css.qtyBtn}
-                          aria-label="Больше"
-                          disabled={qty >= max}
-                          onClick={() => adjustQty(position.id, 1, max)}
-                        >
-                          +
-                        </button>
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-              );
-            })}
-
-            {(positions ?? []).some((p) => p.shared) ? (
-              <Stack gap={3}>
-                <span className={css.meta}>На всех — делятся автоматически</span>
-                {(positions ?? [])
-                  .filter((p) => p.shared)
-                  .map((position) => (
-                    <div key={position.id} className={css.row}>
-                      <div className={css.rowTop}>
-                        <span className={css.name}>{position.name}</span>
-                        <span className={css.price}>{formatMoney(position.totalPriceKopecks)}</span>
-                      </div>
-                      <div className={css.rowBottom}>
-                        <span className={css.meta}>
-                          {formatMoney(sharedShareKopecks(position.totalPriceKopecks, participantCount))} с вас
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-              </Stack>
-            ) : null}
+            <SelectionReceiptGroups
+              positions={positions ?? []}
+              receipts={receipts ?? []}
+              currentUserId={currentUserId}
+              payerId={event.payerId}
+              participantCount={participantCount}
+              quantities={quantities}
+              onAdjust={adjustQty}
+            />
 
             <RevertToDraftControl groupId={groupId} event={event} currentUserId={currentUserId} />
             <DeleteEventControl groupId={groupId} event={event} currentUserId={currentUserId} />

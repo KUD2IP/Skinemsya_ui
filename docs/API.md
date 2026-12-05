@@ -481,13 +481,13 @@ function ProfileScreen() {
 
 | Method | Path | Описание |
 | --- | --- | --- |
-| `GET` | `/events/{eventId}/positions` | список позиций; после выбора — `mySelectedQuantity` и `selectedBy: [{ userId, quantity }]` у всех участников. Shared-позиции отдают пустой `selectedBy` |
+| `GET` | `/events/{eventId}/positions` | список позиций; после выбора — `mySelectedQuantity` и `selectedBy: [{ userId, quantity }]` у всех участников. Shared-позиции отдают пустой `selectedBy`. `linesMerged: true` — несколько одинаковых строк чека сложены в одну |
 | `POST` | `/events/{eventId}/positions` | `{ name, quantity, totalPriceKopecks }` |
 | `PUT` | `/positions/{id}` | обновление позиции |
 | `DELETE` | `/positions/{id}` | удаление |
 | `POST` | `/positions/{id}/mark-shared` | `{ forAll: true }` — «На всех» |
 | `POST` | `/events/{eventId}/receipts` | `{ fileId }` — ML-парсинг чека |
-| `GET` | `/events/{eventId}/receipts` | список всех чеков сбора (участники). В Mini App они открываются одной кнопкой «Посмотреть чек», внутри — «Чек 1», «Чек 2» |
+| `GET` | `/events/{eventId}/receipts` | список всех чеков сбора (участники). В Mini App позиции сгруппированы по этим чекам, фото открывается из шапки группы |
 | `POST` | `/events/{eventId}/receipts/{id}/split-tips` | разделить чаевые |
 | `GET` | `/files/{fileId}/content?sharedAccess=true` | изображение чека для участников сбора |
 | `POST` | `/events/{eventId}/send-to-distribution` | запустить сбор → `DISTRIBUTION` (допускается 1 участник) |

@@ -14,7 +14,7 @@ import {
   Stack,
 } from '@/shared/ui';
 import { eventCapacityLabel } from '../model/eventRoster';
-import { eventStatusLabel, formatDateTime } from '@/shared/lib';
+import { eventStatusLabel, formatDateTimeShort } from '@/shared/lib';
 
 function eventStatusTone(status: EventStatus): 'neutral' | 'warning' | 'brand' | 'success' {
   switch (status) {
@@ -66,12 +66,11 @@ export function GroupEventsSection({ groupId, onCreateEvent }: GroupEventsSectio
             {events.map((event) => (
               <ListItem
                 key={event.id}
-                leading={<Icon icon={CalendarBlank} />}
                 title={event.name}
-                subtitle={`${eventCapacityLabel(event)} · ${formatDateTime(event.updatedAt)}`}
+                subtitle={`${eventCapacityLabel(event)} · ${formatDateTimeShort(event.updatedAt)}`}
                 trailing={
                   <Badge tone={eventStatusTone(event.status)}>
-                    {eventStatusLabel(event.status)}
+                    {event.status === 'DISTRIBUTION' ? 'Выбор' : eventStatusLabel(event.status)}
                   </Badge>
                 }
                 onClick={() =>

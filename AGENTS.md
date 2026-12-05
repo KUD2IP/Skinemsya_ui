@@ -15,6 +15,7 @@ The user-facing documentation is in Russian under `docs/`. This file is the Engl
 - **Reuse components** from `src/shared/ui`. Put new reusable components there.
 - Every screen needs a **skeleton** loading state; app boot uses the **Rive splash**.
 - Respect **Telegram safe-area**, **full responsiveness**, smooth **Motion** animations, and `prefers-reduced-motion`.
+- Keep the interface calm and content-first: no persistent screen glow, glowing primary buttons, or floating pill TabBar. Use the flat TabBar with a thin active indicator and explicit demo navigation buttons.
 
 ---
 
@@ -66,7 +67,7 @@ If a task seems to need something outside this list, justify it against [docs/TE
 
 Always reference via `vars` from `@/shared/theme`. Key values (full list in [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md)):
 
-- Backgrounds: `bg.base #0A0F0D`, `bg.surface #101714`, `bg.elevated #16201C`, `bg.inset #0C120F`
+- Backgrounds: `bg.base #101B16`, `bg.surface #14221B`, `bg.elevated #1A2A21`, `bg.inset #0D1712`
 - Brand green: `green.500 #21A038` (primary), hover `#1B8A30`, active `#16762A`, accent `#2FD37A`
 - Text: `text.primary #EAF2EE`, `text.secondary #9DB3AA`, `text.muted #6B8078`, `text.inverse #06120C`
 - Landing paper: `paper.base #F2EBDD`, `paper.ink #19221D`, `paper.secondary #5D675F`, `paper.line #C9BFAE`

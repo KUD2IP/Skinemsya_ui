@@ -162,6 +162,7 @@ export interface PositionResponse {
   shared: boolean;
   tips: boolean;
   lowConfidence: boolean;
+  linesMerged?: boolean;
   source: PositionSource;
   createdAt: string;
   remainingQuantity?: number | null;

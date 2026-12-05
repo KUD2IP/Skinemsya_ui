@@ -4,11 +4,10 @@ import { vars } from '@/shared/theme';
 export const amountBlock = style({
   display: 'flex',
   flexDirection: 'column',
-  gap: vars.space[2],
-  alignItems: 'center',
-  padding: vars.space[6],
-  borderRadius: vars.radius.lg,
-  background: vars.color.bg.elevated,
+  gap: vars.space[1],
+  alignItems: 'flex-start',
+  padding: `${vars.space[2]} 0 ${vars.space[5]}`,
+  borderBottom: `1px solid ${vars.color.border.subtle}`,
 });
 
 export const amountLabel = style({
@@ -17,7 +16,10 @@ export const amountLabel = style({
 });
 
 export const amountValue = style({
-  fontSize: '2rem',
+  fontFamily: vars.font.display,
+  fontSize: vars.fontSize.display,
+  lineHeight: vars.lineHeight.display,
+  letterSpacing: '-0.03em',
   fontWeight: 700,
   color: vars.color.text.primary,
 });

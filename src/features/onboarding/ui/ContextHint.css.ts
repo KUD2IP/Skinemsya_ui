@@ -5,10 +5,10 @@ export const hint = style({
   display: 'flex',
   alignItems: 'flex-start',
   gap: vars.space[3],
-  padding: vars.space[4],
-  borderRadius: vars.radius.lg,
-  border: `1px solid ${vars.color.border.default}`,
-  background: vars.color.green[900],
+  padding: `${vars.space[2]} ${vars.space[3]}`,
+  borderRadius: vars.radius.md,
+  border: `1px solid ${vars.color.border.subtle}`,
+  background: vars.color.bg.surface,
   color: vars.color.text.secondary,
 });
 

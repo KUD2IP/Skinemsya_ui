@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { DemoScenario, type DemoScenarioVariant } from '@/app/demo/DemoScenario';
-import { cx, fade, haptics } from '@/shared/lib';
-import { Button, Card, Screen, ScreenBack } from '@/shared/ui';
+import { fade, haptics } from '@/shared/lib';
+import { Button, Screen, ScreenBack } from '@/shared/ui';
 import * as css from './DemoTourScreen.css';
 
 const steps: Array<{
@@ -12,14 +12,19 @@ const steps: Array<{
   description: string;
 }> = [
   {
+    variant: 'create',
+    title: 'Создайте сбор без группы',
+    description: 'Назовите счёт и укажите число участников. Для одного ужина больше ничего не нужно.',
+  },
+  {
     variant: 'positions',
-    title: 'Соберите позиции',
-    description: 'Загрузите чек или добавьте блюда вручную. Для разового ужина группа не нужна.',
+    title: 'Добавьте один или несколько чеков',
+    description: 'Позиции появятся автоматически. Два чека останутся доступны и после запуска сбора.',
   },
   {
     variant: 'picks',
     title: 'Каждый выбирает своё',
-    description: 'Пригласите участников защищённой ссылкой. Общие позиции разделятся автоматически.',
+    description: 'Отправьте защищённую ссылку. Общие позиции разделятся, а личная сумма обновится сразу.',
   },
   {
     variant: 'pay',
@@ -29,7 +34,7 @@ const steps: Array<{
   {
     variant: 'payer',
     title: 'Плательщик проверяет',
-    description: 'Он подтверждает поступления и закрывает сбор. Видно, кто уже скинулся и кого стоит напомнить.',
+    description: 'Он подтверждает поступления и закрывает сбор. Видно, кто уже скинулся и кому напомнить.',
   },
 ];
 
@@ -59,18 +64,27 @@ export function DemoTourScreen() {
     setStepIndex((current) => Math.max(0, current - 1));
   };
 
+  const turnPage = (event: MouseEvent<HTMLDivElement>) => {
+    const target = event.target;
+    if (!(target instanceof Element) || target.closest('button, a, input, textarea, select')) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX - bounds.left;
+    if (x < bounds.width / 2) rewind();
+    else advance();
+  };
+
   return (
     <Screen
-      title="Как это работает"
-      subtitle={`Шаг ${stepIndex + 1} из ${steps.length}`}
+      title="Пример"
+      subtitle={`Ужин без группы · шаг ${stepIndex + 1} из ${steps.length}`}
       headerLeading={<ScreenBack onBack={() => void navigate({ to: '/' })} />}
       headerAction={
         <Button type="button" variant="ghost" size="sm" onClick={() => void navigate({ to: '/' })}>
-          Пропустить
+          Выйти
         </Button>
       }
     >
-      <div className={css.tour}>
+      <div className={css.tour} onClick={turnPage}>
         <div className={css.progress} aria-label={`Шаг ${stepIndex + 1} из ${steps.length}`}>
           {steps.map((item, index) => (
             <button
@@ -87,37 +101,25 @@ export function DemoTourScreen() {
         </div>
 
         <div className={css.stage}>
-          <Card padding="lg">
-            <span className={css.eyebrow}>Пример · без сохранения данных</span>
+          <div className={css.stepIntro}>
+            <span className={css.eyebrow}>Демо · данные не сохраняются</span>
             <h2 className={css.stepTitle}>{step.title}</h2>
             <p className={css.stepDescription}>{step.description}</p>
-          </Card>
+          </div>
 
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={step.variant}
-              variants={fade}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-            >
-              <DemoScenario variant={step.variant} onAdvance={advance} />
-            </motion.div>
-          </AnimatePresence>
-
-          <button
-            type="button"
-            className={cx(css.tapZone, css.tapBack)}
-            aria-label="Предыдущий шаг"
-            disabled={stepIndex === 0}
-            onClick={rewind}
-          />
-          <button
-            type="button"
-            className={cx(css.tapZone, css.tapForward)}
-            aria-label={isLast ? 'Перейти к сборам' : 'Следующий шаг'}
-            onClick={advance}
-          />
+          <div className={css.scenarioFrame}>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={step.variant}
+                variants={fade}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+              >
+                <DemoScenario variant={step.variant} onAdvance={advance} />
+              </motion.div>
+            </AnimatePresence>
+          </div>
         </div>
       </div>
     </Screen>

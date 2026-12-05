@@ -1,8 +1,8 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import { PencilSimple, Trash, Users } from '@phosphor-icons/react';
+import { useEffect, useRef } from 'react';
+import { Camera, PencilSimple, Plus, Trash, Users } from '@phosphor-icons/react';
 import type { PositionResponse } from '@/shared/api';
 import { cx, formatMoney, haptics, positionUnitPriceKopecks } from '@/shared/lib';
-import { Button, Icon } from '@/shared/ui';
+import { Button, Icon, IconButton } from '@/shared/ui';
 import * as css from './EventPositionsScreen.css';
 
 interface PositionCardProps {
@@ -14,33 +14,6 @@ interface PositionCardProps {
   onEdit?: (position: PositionResponse) => void;
   onDelete?: (id: number) => void;
   deleting?: boolean;
-}
-
-function ActionButton({
-  children,
-  loading,
-  onClick,
-  leftIcon,
-}: {
-  children: ReactNode;
-  loading?: boolean;
-  onClick: () => void;
-  leftIcon?: ReactNode;
-}) {
-  return (
-    <Button
-      type="button"
-      variant="secondary"
-      size="sm"
-      fullWidth
-      className={css.actionButton}
-      loading={loading}
-      leftIcon={leftIcon}
-      onClick={onClick}
-    >
-      {children}
-    </Button>
-  );
 }
 
 export function PositionCard({
@@ -70,52 +43,57 @@ export function PositionCard({
         <span className={css.price}>{formatMoney(position.totalPriceKopecks)}</span>
       </div>
 
+      {position.linesMerged ? <p className={css.mergedNote}>Одинаковые позиции объединены в одну</p> : null}
+
       {position.lowConfidence ? (
         <div className={css.lowConfidenceRow}>
-          <p className={css.lowConfidence}>Проверьте</p>
-          {onEdit ? (
-            <Button type="button" variant="secondary" size="sm" onClick={() => onEdit(position)}>
-              Исправить
-            </Button>
-          ) : null}
+          <p className={css.lowConfidence}>Проверьте название, количество и цену</p>
         </div>
       ) : null}
 
       <div className={css.actions}>
-        {onEdit ? (
-          <ActionButton
-            leftIcon={<Icon icon={PencilSimple} size="sm" />}
-            onClick={() => onEdit(position)}
-          >
-            Изменить
-          </ActionButton>
-        ) : (
-          <span />
-        )}
         {position.shared && onUnmarkShared ? (
-          <ActionButton loading={unmarkingShared} onClick={() => onUnmarkShared(position.id)}>
-            Не на всех
-          </ActionButton>
+          <Button
+            type="button"
+            variant="tonal"
+            size="sm"
+            fullWidth
+            className={css.actionButton}
+            loading={unmarkingShared}
+            leftIcon={<Icon icon={Users} size="sm" />}
+            onClick={() => onUnmarkShared(position.id)}
+          >
+            Делится на всех
+          </Button>
         ) : (
-          <ActionButton
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            fullWidth
+            className={css.actionButton}
             leftIcon={<Icon icon={Users} size="sm" />}
             loading={markingShared}
             onClick={() => onMarkShared(position.id)}
           >
             На всех
-          </ActionButton>
+          </Button>
         )}
+        {onEdit ? (
+          <IconButton aria-label={`Изменить ${position.name}`} onClick={() => onEdit(position)}>
+            <Icon icon={PencilSimple} size="sm" />
+          </IconButton>
+        ) : null}
         {onDelete ? (
-          <ActionButton
-            leftIcon={<Icon icon={Trash} size="sm" />}
-            loading={deleting}
+          <IconButton
+            aria-label={`Удалить ${position.name}`}
+            className={css.deleteAction}
+            disabled={deleting}
             onClick={() => onDelete(position.id)}
           >
-            Удалить
-          </ActionButton>
-        ) : (
-          <span />
-        )}
+            <Icon icon={Trash} size="sm" />
+          </IconButton>
+        ) : null}
       </div>
     </article>
   );
@@ -167,6 +145,7 @@ export function ReceiptUploadButton({
         variant="secondary"
         loading={loading}
         className={className}
+        leftIcon={<Icon icon={Camera} size="sm" />}
         onClick={() => {
           if (beforeOpen && !beforeOpen()) return;
           inputRef.current?.click();
@@ -189,12 +168,14 @@ export function AddManualButton({ onClick, className }: AddManualButtonProps) {
       type="button"
       variant="secondary"
       className={className}
+      aria-label="Добавить позицию вручную"
+      leftIcon={<Icon icon={Plus} size="sm" />}
       onClick={() => {
         haptics.tap();
         onClick();
       }}
     >
-      Добавить вручную
+      Вручную
     </Button>
   );
 }

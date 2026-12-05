@@ -7,7 +7,7 @@
 export const DINNER = {
   clock: '21:40',
   when: 'Пятница, 21:40',
-  title: 'Пятница · Суши',
+  title: 'Ужин в пятницу',
   payer: 'Марк',
   guests: 4,
   total: 486_000,
