@@ -4,7 +4,7 @@ import type { EventResponse, PaymentStatus } from '@/shared/api';
 import { useUploadFile } from '@/features/files/api/queries';
 import { FilePreview } from '@/features/files/ui/FilePreview';
 import { isApiError } from '@/shared/api';
-import { formatMoney, formatPhone, haptics, useScreenRefresh } from '@/shared/lib';
+import { formatMoney, formatPhone, haptics, memberDisplayLabel, useScreenRefresh } from '@/shared/lib';
 import {
   Button,
   EmptyState,
@@ -17,8 +17,10 @@ import {
   Stack,
   toast,
 } from '@/shared/ui';
-import { paymentKeys, useConfirmDebtor, usePaymentDetailsQuery } from '../api/queries';
+import { paymentKeys, useConfirmDebtor, useConfirmPayer, useDispute, usePaymentDetailsQuery } from '../api/queries';
 import { debtKeys, useEventDebtsQuery } from '@/features/debts/api/queries';
+import { useGroupMembersQuery } from '@/features/groups/api/queries';
+import { DebtTransferCard } from './DebtTransferCard';
 import { eventKeys } from '@/features/events/api/queries';
 import { positionKeys, usePositionsQuery } from '@/features/positions/api/queries';
 import { SelectionSummary } from '@/features/selections/ui/SelectionSummary';
@@ -87,6 +89,12 @@ export function PaymentScreen({
     event.payerId,
   );
 
+  const otherDebts = (debts ?? []).filter(
+    (debt) => debt.debtorId === currentUserId && debt.id !== debtId,
+  );
+  const incomingDebts = event.composite
+    ? (debts ?? []).filter((debt) => debt.creditorId === currentUserId)
+    : [];
   const paymentStatus = details?.status;
   const isWaitingForPayer = paymentStatus === 'DEBTOR_CONFIRMED';
   const isConfirmed = paymentStatus === 'PAYER_CONFIRMED';
@@ -289,6 +297,12 @@ export function PaymentScreen({
               ) : null}
             </Stack>
           ) : null}
+          {otherDebts.map((debt) => (
+            <DebtTransferCard key={debt.id} debtId={debt.id} eventId={eventId} groupId={groupId} />
+          ))}
+          {incomingDebts.length > 0 ? (
+            <IncomingTransfers eventId={eventId} groupId={groupId} currentUserId={currentUserId} />
+          ) : null}
           <SelectionSummary
             title="Твои позиции"
             items={myItems}
@@ -300,5 +314,70 @@ export function PaymentScreen({
         </Stack>
       )}
     </Screen>
+  );
+}
+
+function IncomingTransfers({
+  eventId,
+  groupId,
+  currentUserId,
+}: {
+  eventId: number;
+  groupId: number;
+  currentUserId?: number;
+}) {
+  const { data: debts } = useEventDebtsQuery(eventId);
+  const { data: members } = useGroupMembersQuery(groupId);
+  const confirmPayer = useConfirmPayer(eventId, groupId);
+  const dispute = useDispute(eventId, groupId);
+  const incoming = (debts ?? []).filter((debt) => debt.creditorId === currentUserId);
+  if (incoming.length === 0) return null;
+
+  return (
+    <Stack gap={3}>
+      <span className={css.amountLabel}>Вам должны</span>
+      {incoming.map((debt) => {
+        const member = members?.find((item) => item.userId === debt.debtorId);
+        const name = member
+          ? memberDisplayLabel(member.displayName, member.telegramUsername)
+          : `Участник #${debt.debtorId}`;
+        const canConfirm =
+          debt.status === 'PENDING_CONFIRMATION' &&
+          (!debt.paymentStatus || debt.paymentStatus === 'DEBTOR_CONFIRMED' || debt.paymentStatus === 'DISPUTED');
+        return (
+          <div key={debt.id} className={css.detailsCard}>
+            <Stack gap={2}>
+              <span className={css.creditorName}>{name}</span>
+              <span className={css.amountValue}>{formatMoney(debt.amountKopecks)}</span>
+              {canConfirm ? (
+                <Stack gap={2}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    loading={confirmPayer.isPending}
+                    onClick={() => void confirmPayer.mutateAsync(debt.id)}
+                  >
+                    Всё на месте
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    loading={dispute.isPending}
+                    onClick={() => void dispute.mutateAsync(debt.id)}
+                  >
+                    Не пришло
+                  </Button>
+                </Stack>
+              ) : (
+                <span className={css.hint}>
+                  {debt.status === 'PAID' ? 'Перевод подтверждён' : 'Ждём перевод'}
+                </span>
+              )}
+            </Stack>
+          </div>
+        );
+      })}
+    </Stack>
   );
 }

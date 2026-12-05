@@ -95,6 +95,15 @@ function PreviewContent({ file }: { file: LoadedFile }) {
   return <img src={file.objectUrl} alt="Файл" className={css.fullImage} />;
 }
 
+/** Квадратное превью без своей кнопки. Если снимка ещё нет, оставляет пустую плашку того же размера. */
+export function FileThumb({ fileId, className }: { fileId: number; className?: string }) {
+  const { file } = useLoadedFile(fileId);
+  if (file && file.mimeType.startsWith('image/')) {
+    return <img src={file.objectUrl} alt="" className={className} />;
+  }
+  return <span className={className} />;
+}
+
 /** Содержимое файла без своей кнопки и шторки. Берёт уже скачанный файл, если он есть. */
 export function FileBody({ fileId }: { fileId: number }) {
   const { file, loading, error } = useLoadedFile(fileId);

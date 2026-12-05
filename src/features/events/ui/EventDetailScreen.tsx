@@ -320,9 +320,33 @@ export function EventDetailScreen({ groupId, eventId, currentUserId }: EventDeta
   }
 
   const isPayer = currentUserId != null && event.payerId === currentUserId;
-  const myDebt = (debts ?? []).find((d) => d.debtorId === currentUserId);
+  const isOrganizer = currentUserId != null && event.createdBy === currentUserId;
+  const myDebts = (debts ?? []).filter((debt) => debt.debtorId === currentUserId && debt.status !== 'PAID');
+  const incomingDebts = (debts ?? []).filter((debt) => debt.creditorId === currentUserId);
   const mySelectionCompleted =
     participantsStatus?.participants.find((p) => p.userId === currentUserId)?.selectionCompleted ?? false;
+  const showDashboard =
+    myDebts.length === 0 &&
+    (isPayer || incomingDebts.length > 0 || (event.composite && isOrganizer));
+
+  const paymentScreen = myDebts[0] ? (
+    <PaymentScreen
+      groupId={groupId}
+      eventId={eventId}
+      event={event}
+      debtId={myDebts[0].id}
+      currentUserId={currentUserId}
+    />
+  ) : null;
+
+  const dashboard = (
+    <PayerDashboardScreen
+      groupId={groupId}
+      eventId={eventId}
+      event={event}
+      currentUserId={currentUserId}
+    />
+  );
 
   if (edit && (event.status === 'DISTRIBUTION' || event.status === 'CALCULATED')) {
     return (
@@ -356,27 +380,8 @@ export function EventDetailScreen({ groupId, eventId, currentUserId }: EventDeta
           />
         );
       }
-      if (isPayer) {
-        return (
-          <PayerDashboardScreen
-            groupId={groupId}
-            eventId={eventId}
-            event={event}
-            currentUserId={currentUserId}
-          />
-        );
-      }
-      if (myDebt) {
-        return (
-          <PaymentScreen
-            groupId={groupId}
-            eventId={eventId}
-            event={event}
-            debtId={myDebt.id}
-            currentUserId={currentUserId}
-          />
-        );
-      }
+      if (paymentScreen) return paymentScreen;
+      if (showDashboard) return dashboard;
       return (
         <EventSelectionScreen
           groupId={groupId}
@@ -386,27 +391,8 @@ export function EventDetailScreen({ groupId, eventId, currentUserId }: EventDeta
         />
       );
     case 'CALCULATED':
-      if (isPayer) {
-        return (
-          <PayerDashboardScreen
-            groupId={groupId}
-            eventId={eventId}
-            event={event}
-            currentUserId={currentUserId}
-          />
-        );
-      }
-      if (myDebt) {
-        return (
-          <PaymentScreen
-            groupId={groupId}
-            eventId={eventId}
-            event={event}
-            debtId={myDebt.id}
-            currentUserId={currentUserId}
-          />
-        );
-      }
+      if (paymentScreen) return paymentScreen;
+      if (showDashboard) return dashboard;
       return <PayerWaitScreen groupId={groupId} event={event} currentUserId={currentUserId} />;
     case 'COMPLETED':
       return (

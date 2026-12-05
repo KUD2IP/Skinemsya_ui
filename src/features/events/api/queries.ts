@@ -232,6 +232,24 @@ export function useSendToDistribution(eventId: number, groupId: number) {
   });
 }
 
+export function useSetComposite(eventId: number, groupId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (composite: boolean) => {
+      try {
+        return await api.put(`events/${eventId}/composite`, { json: { composite } }).json<EventResponse>();
+      } catch (error) {
+        throw await toApiError(error);
+      }
+    },
+    onSuccess: (data) => {
+      queryClient.setQueryData(eventKeys.detail(eventId), data);
+      void queryClient.invalidateQueries({ queryKey: eventKeys.byGroup(groupId) });
+      void queryClient.invalidateQueries({ queryKey: eventKeys.oneOff() });
+    },
+  });
+}
+
 export function useJoinEvent(eventId: number, groupId: number) {
   const queryClient = useQueryClient();
   return useMutation({

@@ -6,6 +6,7 @@ import * as css from './ReceiptGallery.css';
 export interface ReceiptGalleryItem {
   id: number;
   fileId: number;
+  fileIds?: number[];
 }
 
 interface ReceiptGalleryProps {
@@ -14,16 +15,26 @@ interface ReceiptGalleryProps {
   discardPendingId?: number | null;
 }
 
+function photosOf(receipt: ReceiptGalleryItem): number[] {
+  if (receipt.fileIds && receipt.fileIds.length > 0) return receipt.fileIds;
+  return [receipt.fileId];
+}
+
 export function ReceiptGallery({ receipts, onDiscard, discardPendingId }: ReceiptGalleryProps) {
   const [open, setOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [photoId, setPhotoId] = useState<number | null>(null);
   const active = receipts.find((receipt) => receipt.id === selectedId) ?? receipts[0];
+  const photos = active ? photosOf(active) : [];
+  const activePhoto = photos.find((id) => id === photoId) ?? photos[0];
 
   useEffect(() => {
-    for (const receipt of receipts) void loadFilePreview(receipt.fileId);
+    for (const receipt of receipts) {
+      for (const fileId of photosOf(receipt)) void loadFilePreview(fileId);
+    }
   }, [receipts]);
 
-  if (!active) return null;
+  if (!active || activePhoto == null) return null;
 
   return (
     <>
@@ -51,7 +62,10 @@ export function ReceiptGallery({ receipts, onDiscard, discardPendingId }: Receip
                     size="md"
                     variant={selected ? 'primary' : 'secondary'}
                     className={css.chip}
-                    onClick={() => setSelectedId(receipt.id)}
+                    onClick={() => {
+                      setSelectedId(receipt.id);
+                      setPhotoId(null);
+                    }}
                   >
                     Чек {index + 1}
                   </Button>
@@ -59,7 +73,28 @@ export function ReceiptGallery({ receipts, onDiscard, discardPendingId }: Receip
               })}
             </div>
           ) : null}
-          <FileBody key={active.fileId} fileId={active.fileId} />
+          {photos.length > 1 ? (
+            <div className={css.switcher} role="tablist" aria-label="Фото чека">
+              {photos.map((fileId, index) => {
+                const selected = fileId === activePhoto;
+                return (
+                  <Button
+                    key={fileId}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    size="sm"
+                    variant={selected ? 'primary' : 'secondary'}
+                    className={css.chip}
+                    onClick={() => setPhotoId(fileId)}
+                  >
+                    Фото {index + 1}
+                  </Button>
+                );
+              })}
+            </div>
+          ) : null}
+          <FileBody key={activePhoto} fileId={activePhoto} />
           {onDiscard ? (
             <Button
               type="button"

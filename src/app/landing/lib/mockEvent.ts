@@ -47,6 +47,8 @@ export function mockEvent(status: EventResponse['status']): EventResponse {
     joinedCount: DINNER.guests,
     currentUserJoined: true,
     oneOff: false,
+    composite: false,
+    payersRequisitesReady: true,
     createdAt: NOW,
     updatedAt: NOW,
   };

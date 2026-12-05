@@ -11,6 +11,11 @@ export const card = style({
   border: `1px solid ${vars.color.border.subtle}`,
 });
 
+export const cardShared = style({
+  background: vars.color.successBg,
+  borderColor: vars.color.green[600],
+});
+
 export const header = style({
   display: 'flex',
   alignItems: 'center',
@@ -18,10 +23,25 @@ export const header = style({
   gap: vars.space[3],
 });
 
+export const nameBlock = style({
+  minWidth: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'flex-start',
+});
+
 export const name = style({
   fontSize: vars.fontSize.body,
   fontWeight: 600,
   color: vars.color.text.primary,
+});
+
+export const sharedLabel = style({
+  marginTop: vars.space[1],
+  fontSize: vars.fontSize.bodySm,
+  lineHeight: vars.lineHeight.bodySm,
+  fontWeight: 600,
+  color: vars.color.green[300],
 });
 
 export const meta = style({
@@ -56,15 +76,6 @@ export const lowConfidenceRow = style({
   flexDirection: 'column',
   alignItems: 'flex-start',
   gap: vars.space[2],
-});
-
-export const sharedBadge = style({
-  fontSize: vars.fontSize.caption,
-  color: vars.color.green[300],
-});
-
-export const tipsBadge = style({
-  alignSelf: 'flex-start',
 });
 
 export const page = style({
@@ -119,12 +130,38 @@ export const bannerError = style([
 
 export const uploadRow = style({
   display: 'flex',
-  flexWrap: 'wrap',
   gap: vars.space[3],
 });
 
 export const uploadAction = style({
-  flex: '1 1 140px',
+  flex: '1 1 0',
+  minWidth: 0,
+});
+
+export const modeRow = style({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: vars.space[3],
+  minHeight: vars.size.controlMd,
+});
+
+export const exampleLink = style({
+  border: 'none',
+  background: 'none',
+  padding: 0,
+  font: 'inherit',
+  fontSize: vars.fontSize.bodySm,
+  lineHeight: vars.lineHeight.bodySm,
+  color: vars.color.text.link,
+  cursor: 'pointer',
+  selectors: {
+    '&:focus-visible': {
+      outline: 'none',
+      boxShadow: `0 0 0 3px ${vars.color.focusRing}`,
+      borderRadius: vars.radius.sm,
+    },
+  },
 });
 
 export const photoHint = style({
@@ -181,4 +218,96 @@ export const gateCard = style({
   display: 'flex',
   flexDirection: 'column',
   gap: vars.space[3],
+});
+
+export const receiptGroup = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: vars.space[3],
+  padding: vars.space[3],
+  borderRadius: vars.radius.lg,
+  background: vars.color.bg.surface,
+  border: `1px solid ${vars.color.border.default}`,
+});
+
+export const receiptHead = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: vars.space[3],
+});
+
+export const receiptThumbButton = style({
+  flex: '0 0 auto',
+  width: vars.size.controlMd,
+  height: vars.size.controlMd,
+  padding: 0,
+  overflow: 'hidden',
+  borderRadius: vars.radius.md,
+  border: `1px solid ${vars.color.border.default}`,
+  background: vars.color.bg.inset,
+  cursor: 'pointer',
+  selectors: {
+    '&:focus-visible': {
+      outline: 'none',
+      boxShadow: `0 0 0 3px ${vars.color.focusRing}`,
+    },
+  },
+});
+
+export const receiptThumbImg = style({
+  display: 'block',
+  width: '100%',
+  height: '100%',
+  objectFit: 'cover',
+});
+
+export const receiptMeta = style({
+  flex: 1,
+  minWidth: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: vars.space[2],
+});
+
+export const receiptLines = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: vars.space[3],
+  paddingTop: vars.space[3],
+  borderTop: `1px solid ${vars.color.border.subtle}`,
+});
+
+export const exampleMark = style({
+  flex: '0 0 auto',
+  width: vars.size.controlMd,
+  height: vars.size.controlMd,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  borderRadius: vars.radius.md,
+  background: vars.color.bg.inset,
+  border: `1px solid ${vars.color.border.default}`,
+  color: vars.color.text.secondary,
+  fontSize: vars.fontSize.body,
+  fontWeight: 600,
+});
+
+export const groupTitle = style({
+  fontSize: vars.fontSize.body,
+  fontWeight: 600,
+  color: vars.color.text.primary,
+});
+
+export const photoOrderRow = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: vars.space[3],
+});
+
+export const photoThumb = style({
+  width: '56px',
+  height: '72px',
+  objectFit: 'cover',
+  borderRadius: vars.radius.md,
+  background: vars.color.bg.base,
 });

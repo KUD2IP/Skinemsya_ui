@@ -4,10 +4,12 @@ import type { EventResponse, PositionResponse } from '@/shared/api';
 import { useUploadFile } from '@/features/files/api/queries';
 import { useProfileQuery } from '@/features/profile/api/queries';
 import { EditProfileSheet } from '@/features/profile/ui/EditProfileSheet';
-import { eventKeys, useSendToDistribution } from '@/features/events/api/queries';
+import { eventKeys, useSendToDistribution, useSetComposite } from '@/features/events/api/queries';
 import { EventCapacityBar } from '@/features/events/ui/EventCapacityBar';
 import { DeleteEventControl } from '@/features/events/ui/DeleteEventControl';
 import { EventListBack } from '@/features/events/ui/EventListBack';
+import { useGroupMembersQuery } from '@/features/groups/api/queries';
+import { useParticipantsStatusQuery } from '@/features/debts/api/queries';
 import { ContextHint } from '@/features/onboarding';
 import { isApiError } from '@/shared/api';
 import { ReceiptPaywallSheet, useSubscriptionQuery } from '@/features/subscription';
@@ -15,6 +17,7 @@ import {
   eventStatusLabel,
   formatMoney,
   haptics,
+  memberDisplayLabel,
   useScreenRefresh,
 } from '@/shared/lib';
 import {
@@ -22,16 +25,19 @@ import {
   EmptyState,
   RefreshIconButton,
   Screen,
+  SelectField,
   Sheet,
   Skeleton,
   SkeletonCard,
   Stack,
+  Switch,
   toast,
   useAnySheetOpen,
 } from '@/shared/ui';
 import {
   positionKeys,
   receiptKeys,
+  useAssignReceiptPayer,
   useMarkShared,
   useUnmarkShared,
   useDeletePosition,
@@ -43,8 +49,10 @@ import {
 } from '../api/queries';
 import { AddPositionSheet } from './AddPositionSheet';
 import { EditPositionSheet } from './EditPositionSheet';
+import { CompositeExampleSheet } from './CompositeExampleSheet';
+import { PhotoOrderSheet } from './PhotoOrderSheet';
+import { ReceiptGroup } from './ReceiptGroup';
 import { ReceiptParseStage } from './ReceiptParseStage';
-import { ReceiptGallery } from './ReceiptGallery';
 import {
   AddManualButton,
   PositionCard,
@@ -60,6 +68,24 @@ interface EventPositionsScreenProps {
 }
 
 type ParsePhase = 'idle' | 'uploading' | 'processing' | 'success' | 'failed';
+
+const COMPOSITE_EXAMPLE_SEEN = 'skinemsya.compositeExampleSeen';
+
+function compositeExampleSeen(): boolean {
+  try {
+    return localStorage.getItem(COMPOSITE_EXAMPLE_SEEN) === '1';
+  } catch {
+    return true;
+  }
+}
+
+function rememberCompositeExample() {
+  try {
+    localStorage.setItem(COMPOSITE_EXAMPLE_SEEN, '1');
+  } catch {
+    // приватный режим не мешает открыть пример ещё раз
+  }
+}
 
 export function EventPositionsScreen({
   groupId,
@@ -83,6 +109,10 @@ export function EventPositionsScreen({
   const splitTips = useSplitTips(eventId);
   const discardReceipt = useDiscardReceiptPositions(eventId);
   const sendToDistribution = useSendToDistribution(eventId, groupId);
+  const setComposite = useSetComposite(eventId, groupId);
+  const assignPayer = useAssignReceiptPayer(eventId);
+  const { data: members } = useGroupMembersQuery(groupId);
+  const { data: participantsStatus } = useParticipantsStatusQuery(eventId, event.composite);
   const subscription = useSubscriptionQuery();
 
   const [adding, setAdding] = useState(false);
@@ -93,6 +123,8 @@ export function EventPositionsScreen({
   const [parseError, setParseError] = useState<string | null>(null);
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [confirmSecond, setConfirmSecond] = useState(false);
+  const [pendingPhotos, setPendingPhotos] = useState<File[]>([]);
+  const [exampleOpen, setExampleOpen] = useState(false);
   const openPicker = useRef<(() => void) | null>(null);
   const bindOpen = useCallback((open: () => void) => {
     openPicker.current = open;
@@ -107,15 +139,35 @@ export function EventPositionsScreen({
   const localRequisitesReady = Boolean(
     payerProfile?.phone?.trim() || payerProfile?.paymentDetails?.trim(),
   );
-  const payerHasDetails = isPayer ? localRequisitesReady : event.payerRequisitesReady;
+  const iPaidAReceipt =
+    event.composite &&
+    (receipts ?? []).some((receipt) => (receipt.paidByUserId ?? event.payerId) === currentUserId);
+  const payerHasDetails = event.composite
+    ? event.payersRequisitesReady && (!iPaidAReceipt || localRequisitesReady)
+    : isPayer
+      ? localRequisitesReady
+      : event.payerRequisitesReady;
 
   const totalKopecks = useMemo(
     () => (positions ?? []).reduce((sum, p) => sum + p.totalPriceKopecks, 0),
     [positions],
   );
 
+  const payerOptions = useMemo(() => {
+    const joined = new Set((participantsStatus?.participants ?? []).map((participant) => participant.userId));
+    return (members ?? [])
+      .filter((member) => joined.size === 0 || joined.has(member.userId))
+      .map((member) => ({
+        value: member.userId,
+        label: memberDisplayLabel(member.displayName, member.telegramUsername),
+      }));
+  }, [members, participantsStatus?.participants]);
+
+  const memberName = (userId: number) =>
+    payerOptions.find((option) => option.value === userId)?.label ?? `Участник #${userId}`;
+
   const tipsReceiptId = useMemo(() => {
-    const tipsPosition = (positions ?? []).find((p) => p.tips && p.receiptId != null);
+    const tipsPosition = (positions ?? []).find((p) => p.tips && p.receiptId != null && !p.shared);
     return tipsPosition?.receiptId ?? null;
   }, [positions]);
 
@@ -127,7 +179,14 @@ export function EventPositionsScreen({
     return ids;
   }, [positions]);
 
-  const discardReceiptId = receipts?.find((receipt) => receiptIdsWithPositions.has(receipt.id))?.id;
+  const receiptGroups = useMemo(
+    () =>
+      (receipts ?? []).filter((receipt) =>
+        (positions ?? []).some((position) => position.receiptId === receipt.id),
+      ),
+    [positions, receipts],
+  );
+
   const mismatch = receipts?.find(
     (receipt) =>
       receipt.sumMismatch && receipt.totalKopecks != null && receipt.itemsSumKopecks != null,
@@ -152,13 +211,33 @@ export function EventPositionsScreen({
     return true;
   };
 
-  const handleReceiptFile = async (file: File) => {
+  const handleReceiptFiles = (files: File[]) => {
+    if (files.length > 5) {
+      toast.error('Можно загрузить не больше 5 фото одного чека');
+      return;
+    }
+    if (files.length > 1) {
+      setPendingPhotos(files);
+      return;
+    }
+    void uploadAndProcess(files);
+  };
+
+  const uploadAndProcess = async (files: File[]) => {
+    setPendingPhotos([]);
     setParsePhase('uploading');
     setParseError(null);
     try {
-      const uploaded = await uploadFile.mutateAsync({ file, purpose: 'receipt' });
+      const fileIds: number[] = [];
+      for (const file of files) {
+        const uploaded = await uploadFile.mutateAsync({ file, purpose: 'receipt' });
+        fileIds.push(uploaded.id);
+      }
       setParsePhase('processing');
-      const receipt = await processReceipt.mutateAsync({ fileId: uploaded.id });
+      const receipt = await processReceipt.mutateAsync({
+        fileIds,
+        payerId: event.composite ? currentUserId : undefined,
+      });
       if (receipt.status === 'FAILED') {
         setParsePhase('failed');
         setParseError('Не увидели позиции. Снимите чек целиком, без бликов');
@@ -216,6 +295,105 @@ export function EventPositionsScreen({
     }
   };
 
+  const renderPosition = (position: PositionResponse) => (
+    <PositionCard
+      key={position.id}
+      position={position}
+      onEdit={(item) => setEditingPosition(item)}
+      onMarkShared={(id) =>
+        void markShared.mutateAsync({ id, body: { forAll: true } }).catch((error) => {
+          haptics.error();
+          toast.error(isApiError(error) ? error.message : 'Не удалось отметить');
+        })
+      }
+      markingShared={markShared.isPending && markShared.variables?.id === position.id}
+      onUnmarkShared={(id) =>
+        void unmarkShared.mutateAsync(id).catch((error) => {
+          haptics.error();
+          toast.error(isApiError(error) ? error.message : 'Не удалось отменить');
+        })
+      }
+      unmarkingShared={unmarkShared.isPending && unmarkShared.variables === position.id}
+      onDelete={(id) =>
+        void deletePosition.mutateAsync(id).catch((error) => {
+          haptics.error();
+          toast.error(isApiError(error) ? error.message : 'Не удалось удалить');
+        })
+      }
+      deleting={deletePosition.isPending && deletePosition.variables === position.id}
+    />
+  );
+
+  const openCompositeExample = () => {
+    rememberCompositeExample();
+    setExampleOpen(true);
+  };
+
+  const renderGroups = () => {
+    const manual = (positions ?? []).filter((position) => position.receiptId == null);
+    const numbered = event.composite || receiptGroups.length > 1;
+    return (
+      <>
+        {receiptGroups.map((receipt, index) => {
+          const payerId = receipt.paidByUserId ?? event.payerId;
+          const lines = (positions ?? []).filter((position) => position.receiptId === receipt.id);
+          const photos =
+            receipt.fileIds && receipt.fileIds.length > 0 ? receipt.fileIds : [receipt.fileId];
+          return (
+            <ReceiptGroup
+              key={receipt.id}
+              title={numbered ? `Чек ${index + 1}` : 'Чек'}
+              fileIds={photos}
+              discarding={discardReceipt.isPending && discardReceipt.variables === receipt.id}
+              onDiscard={
+                event.status === 'DRAFT' ? () => void handleDiscard(receipt.id) : undefined
+              }
+              payer={
+                event.composite ? (
+                  canLaunch ? (
+                    <SelectField
+                      ariaLabel="Кто платил"
+                      pickerTitle="Кто платил"
+                      items={payerOptions}
+                      value={payerOptions.some((option) => option.value === payerId) ? payerId : null}
+                      placeholder={memberName(payerId)}
+                      onChange={(nextPayerId) => {
+                        void assignPayer
+                          .mutateAsync({ receiptId: receipt.id, payerId: nextPayerId })
+                          .catch((error) => {
+                            haptics.error();
+                            toast.error(isApiError(error) ? error.message : 'Не удалось сменить плательщика');
+                          });
+                      }}
+                    />
+                  ) : (
+                    <span className={css.meta}>Платил {memberName(payerId)}</span>
+                  )
+                ) : undefined
+              }
+            >
+              {lines.map((position) => renderPosition(position))}
+              {tipsReceiptId === receipt.id ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  fullWidth
+                  loading={splitTips.isPending}
+                  onClick={() => void handleSplitTips()}
+                >
+                  Разделить чаевые на всех
+                </Button>
+              ) : null}
+            </ReceiptGroup>
+          );
+        })}
+        {manual.length > 0 ? (
+          <ReceiptGroup title="Без чека">{manual.map((position) => renderPosition(position))}</ReceiptGroup>
+        ) : null}
+      </>
+    );
+  };
+
   return (
     <Screen
       title={event.name}
@@ -248,10 +426,36 @@ export function EventPositionsScreen({
             <ContextHint id="positions">
               Добавьте чек или позиции вручную, пригласите участников по ссылке и запустите сбор.
             </ContextHint>
+            {canLaunch ? (
+              <div className={css.modeRow}>
+                <Switch
+                  checked={event.composite}
+                  disabled={setComposite.isPending}
+                  onChange={(checked) => {
+                    void setComposite
+                      .mutateAsync(checked)
+                      .then(() => {
+                        if (checked && !compositeExampleSeen()) openCompositeExample();
+                      })
+                      .catch((error) => {
+                        haptics.error();
+                        toast.error(
+                          isApiError(error) ? error.message : 'Не удалось переключить составной чек',
+                        );
+                      });
+                  }}
+                >
+                  Составной чек
+                </Switch>
+                <button type="button" className={css.exampleLink} onClick={openCompositeExample}>
+                  Пример
+                </button>
+              </div>
+            ) : null}
             <div className={css.uploadRow}>
               <ReceiptUploadButton
                 className={css.uploadAction}
-                onFileSelected={(file) => void handleReceiptFile(file)}
+                onFilesSelected={handleReceiptFiles}
                 loading={
                   parsePhase === 'uploading' ||
                   parsePhase === 'processing' ||
@@ -262,29 +466,16 @@ export function EventPositionsScreen({
               />
               <AddManualButton className={css.uploadAction} onClick={() => setAdding(true)} />
             </div>
-            {receipts && receipts.length > 0 ? null : (
+            {receiptGroups.length > 0 ? null : (
               <p className={css.photoHint}>
                 {subscription.data && !subscription.data.active && subscription.data.freeParsesRemaining > 0
-                  ? 'Первый удачный чек бесплатно. Если фото не разобралось, попытка остаётся.'
-                  : 'Снимите чек целиком, при ровном освещении'}
+                  ? '3 удачных разбора бесплатно. Если фото не разобралось, попытка остаётся.'
+                  : event.composite
+                    ? 'Каждый загружает свой чек. Кто платил, будет на его карточке.'
+                    : 'Длинный чек можно снять несколькими фото сверху вниз'}
               </p>
             )}
 
-            {receipts && receipts.length > 0 ? (
-              <ReceiptGallery
-                receipts={receipts}
-                onDiscard={
-                  event.status === 'DRAFT' ? (receiptId) => void handleDiscard(receiptId) : undefined
-                }
-                discardPendingId={
-                  discardReceipt.isPending ? (discardReceipt.variables ?? null) : null
-                }
-              />
-            ) : null}
-
-            {parsePhase === 'success' ? (
-              <p className={css.bannerInfo}>Позиции добавлены из чека</p>
-            ) : null}
             {parsePhase === 'failed' ? (
               <div className={css.bannerError}>
                 {parseError ?? 'Не увидели позиции. Снимите чек целиком, без бликов'}
@@ -308,42 +499,16 @@ export function EventPositionsScreen({
               </p>
             ) : null}
 
-            {discardReceiptId != null ? (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                loading={discardReceipt.isPending && discardReceipt.variables === discardReceiptId}
-                onClick={() => void handleDiscard(discardReceiptId)}
-              >
-                Удалить чек и позиции
-              </Button>
-            ) : null}
-
-            {tipsReceiptId != null ? (
-              <div className={css.bannerInfo}>
-                <Stack gap={3}>
-                  <span>Разделить чаевые на всех?</span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    loading={splitTips.isPending}
-                    onClick={() => void handleSplitTips()}
-                  >
-                    Разделить
-                  </Button>
-                </Stack>
-              </div>
-            ) : null}
-
             {!payerHasDetails && canLaunch ? (
               <div className={css.gateCard}>
                 <span>
-                  {isPayer
-                    ? 'Добавьте телефон для СБП, чтобы запустить сбор'
-                    : 'Плательщик должен указать телефон для СБП в профиле'}
+                  {event.composite
+                    ? 'У каждого, кто платил, должен быть телефон для СБП'
+                    : isPayer
+                      ? 'Добавьте телефон для СБП, чтобы запустить сбор'
+                      : 'Плательщик должен указать телефон для СБП в профиле'}
                 </span>
-                {isPayer ? (
+                {(isPayer || iPaidAReceipt) && !localRequisitesReady ? (
                   <Button
                     type="button"
                     variant="secondary"
@@ -357,40 +522,9 @@ export function EventPositionsScreen({
             ) : null}
 
             <Stack gap={3}>
-              {(positions ?? []).map((position) => (
-                <PositionCard
-                  key={position.id}
-                  position={position}
-                  onEdit={(p) => setEditingPosition(p)}
-                  onMarkShared={(id) =>
-                    void markShared.mutateAsync({ id, body: { forAll: true } }).catch((error) => {
-                      haptics.error();
-                      toast.error(isApiError(error) ? error.message : 'Не удалось отметить');
-                    })
-                  }
-                  markingShared={
-                    markShared.isPending && markShared.variables?.id === position.id
-                  }
-                  onUnmarkShared={(id) =>
-                    void unmarkShared.mutateAsync(id).catch((error) => {
-                      haptics.error();
-                      toast.error(isApiError(error) ? error.message : 'Не удалось отменить');
-                    })
-                  }
-                  unmarkingShared={
-                    unmarkShared.isPending && unmarkShared.variables === position.id
-                  }
-                  onDelete={(id) =>
-                    void deletePosition.mutateAsync(id).catch((error) => {
-                      haptics.error();
-                      toast.error(isApiError(error) ? error.message : 'Не удалось удалить');
-                    })
-                  }
-                  deleting={
-                    deletePosition.isPending && deletePosition.variables === position.id
-                  }
-                />
-              ))}
+              {event.composite || receiptGroups.length > 0
+                ? renderGroups()
+                : (positions ?? []).map((position) => renderPosition(position))}
             </Stack>
 
             {!positions?.length ? (
@@ -478,6 +612,17 @@ export function EventPositionsScreen({
           </Button>
         </Stack>
       </Sheet>
+
+      <CompositeExampleSheet open={exampleOpen} onOpenChange={setExampleOpen} />
+
+      <PhotoOrderSheet
+        files={pendingPhotos}
+        open={pendingPhotos.length > 1}
+        onOpenChange={(open) => {
+          if (!open) setPendingPhotos([]);
+        }}
+        onConfirm={(files) => void uploadAndProcess(files)}
+      />
 
       <ReceiptPaywallSheet
         open={paywallOpen}

@@ -197,8 +197,11 @@ export function useProcessReceipt(eventId: number) {
         // Если прокси/клиент оборвали долгий POST, бек часто всё равно дописывает чек.
         // Дожидаемся финального статуса по fileId — позиции появятся без reload Mini App.
         if (apiError.status === 0 || apiError.status === 502 || apiError.status === 504) {
-          const recovered = await waitForReceiptResult(eventId, body.fileId);
-          if (recovered) return recovered;
+          const fileId = body.fileId ?? body.fileIds?.[0];
+          if (fileId != null) {
+            const recovered = await waitForReceiptResult(eventId, fileId);
+            if (recovered) return recovered;
+          }
         }
         throw apiError;
       }
@@ -264,6 +267,25 @@ export function useDiscardReceiptPositions(eventId: number) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: positionKeys.byEvent(eventId) });
       void queryClient.invalidateQueries({ queryKey: receiptKeys.byEvent(eventId) });
+    },
+  });
+}
+
+export function useAssignReceiptPayer(eventId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ receiptId, payerId }: { receiptId: number; payerId: number }) => {
+      try {
+        return await api
+          .put(`events/${eventId}/receipts/${receiptId}/payer`, { json: { payerId } })
+          .json<ReceiptResponse>();
+      } catch (error) {
+        throw await toApiError(error);
+      }
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: receiptKeys.byEvent(eventId) });
+      void queryClient.invalidateQueries({ queryKey: ['events', 'detail', eventId] });
     },
   });
 }

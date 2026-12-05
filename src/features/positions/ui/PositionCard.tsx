@@ -1,8 +1,8 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { PencilSimple, Trash, Users } from '@phosphor-icons/react';
 import type { PositionResponse } from '@/shared/api';
-import { formatMoney, haptics, positionUnitPriceKopecks } from '@/shared/lib';
-import { Badge, Button, Icon } from '@/shared/ui';
+import { cx, formatMoney, haptics, positionUnitPriceKopecks } from '@/shared/lib';
+import { Button, Icon } from '@/shared/ui';
 import * as css from './EventPositionsScreen.css';
 
 interface PositionCardProps {
@@ -57,14 +57,14 @@ export function PositionCard({
     position.quantity > 1 ? positionUnitPriceKopecks(position) : null;
 
   return (
-    <article className={css.card}>
+    <article className={cx(css.card, position.shared && css.cardShared)}>
       <div className={css.header}>
-        <div>
+        <div className={css.nameBlock}>
           <div className={css.name}>{position.name}</div>
+          {position.shared ? <div className={css.sharedLabel}>На всех</div> : null}
           <div className={css.meta}>
             {position.quantity} шт.
             {unitPrice != null ? ` · ${formatMoney(unitPrice)}/шт` : null}
-            {position.shared ? ' · На всех' : null}
           </div>
         </div>
         <span className={css.price}>{formatMoney(position.totalPriceKopecks)}</span>
@@ -117,18 +117,12 @@ export function PositionCard({
           <span />
         )}
       </div>
-
-      {position.tips ? (
-        <Badge tone="warning" className={css.tipsBadge}>
-          Чаевые
-        </Badge>
-      ) : null}
     </article>
   );
 }
 
 interface ReceiptUploadButtonProps {
-  onFileSelected: (file: File) => void;
+  onFilesSelected: (files: File[]) => void;
   loading?: boolean;
   className?: string;
   /** Вернуть false, чтобы не открывать выбор файла. */
@@ -137,7 +131,7 @@ interface ReceiptUploadButtonProps {
 }
 
 export function ReceiptUploadButton({
-  onFileSelected,
+  onFilesSelected,
   loading,
   className,
   beforeOpen,
@@ -150,10 +144,10 @@ export function ReceiptUploadButton({
   }, [bindOpen]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
+    const files = Array.from(e.target.files ?? []);
+    if (files.length > 0) {
       haptics.tap();
-      onFileSelected(file);
+      onFilesSelected(files);
     }
     e.target.value = '';
   };
@@ -164,6 +158,7 @@ export function ReceiptUploadButton({
         ref={inputRef}
         type="file"
         accept="image/*"
+        multiple
         className={css.hiddenInput}
         onChange={handleFileChange}
       />

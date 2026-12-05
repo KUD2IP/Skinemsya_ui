@@ -144,8 +144,11 @@ export function PayerDashboardScreen({
   );
 
   const pendingDebts = useMemo(
-    () => (debts ?? []).filter((d) => d.status === 'PENDING_CONFIRMATION'),
-    [debts],
+    () =>
+      (debts ?? []).filter(
+        (debt) => debt.status === 'PENDING_CONFIRMATION' && debt.creditorId === currentUserId,
+      ),
+    [debts, currentUserId],
   );
 
   useEffect(() => {
@@ -322,7 +325,9 @@ export function PayerDashboardScreen({
               .filter((p) => p.userId !== currentUserId)
               .map((participant) => {
                 const member = memberMap.get(participant.userId);
-                const debt = (debts ?? []).find((d) => d.debtorId === participant.userId);
+                const debt = (debts ?? []).find(
+                  (item) => item.debtorId === participant.userId && item.creditorId === currentUserId,
+                );
                 const label = member
                   ? memberDisplayLabel(member.displayName, member.telegramUsername)
                   : `Участник #${participant.userId}`;

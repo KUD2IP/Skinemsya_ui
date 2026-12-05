@@ -107,6 +107,8 @@ export interface EventResponse {
   joinedCount: number;
   currentUserJoined: boolean;
   oneOff: boolean;
+  composite: boolean;
+  payersRequisitesReady: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -179,6 +181,8 @@ export interface ReceiptResponse {
   totalKopecks?: number | null;
   itemsSumKopecks?: number | null;
   sumMismatch?: boolean;
+  fileIds?: number[];
+  paidByUserId?: number | null;
 }
 
 export interface CreatePositionRequest {
@@ -198,7 +202,9 @@ export interface MarkSharedRequest {
 }
 
 export interface ProcessReceiptRequest {
-  fileId: number;
+  fileId?: number;
+  fileIds?: number[];
+  payerId?: number;
 }
 
 export type SubscriptionProvider = 'YOOKASSA' | 'STARS';

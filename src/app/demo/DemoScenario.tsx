@@ -79,7 +79,7 @@ function PositionsScenario({ onAdvance }: { onAdvance: () => void }) {
     <div className={css.scenario}>
       <DemoCapacity event={event} />
       <div className={positionsCss.uploadRow}>
-        <ReceiptUploadButton onFileSelected={noop} />
+        <ReceiptUploadButton onFilesSelected={noop} />
         <AddManualButton onClick={noop} />
       </div>
       <p className={positionsCss.bannerInfo}>Позиции добавлены из чека</p>

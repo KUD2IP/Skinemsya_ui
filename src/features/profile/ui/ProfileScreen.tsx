@@ -180,7 +180,7 @@ export function ProfileScreen() {
                     </span>
                     <span className={css.heroMeta}>
                       {subscription.data?.freeParsesRemaining
-                        ? 'Первый удачный чек бесплатно, дальше — подписка'
+                        ? '3 удачных разбора бесплатно, дальше — подписка'
                         : 'Только для чтения фото чека'}
                     </span>
                     <Button type="button" fullWidth onClick={() => setPaywallOpen(true)}>
