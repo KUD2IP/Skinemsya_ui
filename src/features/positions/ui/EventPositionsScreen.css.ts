@@ -177,25 +177,6 @@ export const modeRow = style({
   minHeight: vars.size.controlMd,
 });
 
-export const exampleLink = style({
-  minHeight: vars.size.controlMd,
-  border: 'none',
-  background: 'none',
-  padding: `0 ${vars.space[2]}`,
-  font: 'inherit',
-  fontSize: vars.fontSize.bodySm,
-  lineHeight: vars.lineHeight.bodySm,
-  color: vars.color.text.link,
-  cursor: 'pointer',
-  selectors: {
-    '&:focus-visible': {
-      outline: 'none',
-      boxShadow: `0 0 0 3px ${vars.color.focusRing}`,
-      borderRadius: vars.radius.sm,
-    },
-  },
-});
-
 export const photoHint = style({
   fontSize: vars.fontSize.caption,
   lineHeight: vars.lineHeight.caption,

@@ -35,6 +35,7 @@ export function PositionCard({
         <div className={css.nameBlock}>
           <div className={css.name}>{position.name}</div>
           {position.shared ? <div className={css.sharedLabel}>На всех</div> : null}
+
           <div className={css.meta}>
             {position.quantity} шт.
             {unitPrice != null ? ` · ${formatMoney(unitPrice)}/шт` : null}

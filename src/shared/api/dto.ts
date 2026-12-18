@@ -164,6 +164,9 @@ export interface PositionResponse {
   lowConfidence: boolean;
   linesMerged?: boolean;
   source: PositionSource;
+  paidByUserId?: number | null;
+  /** Блюдо разделено на столько долей; выбор и остаток считаются в долях. */
+  splitCount?: number | null;
   createdAt: string;
   remainingQuantity?: number | null;
   mySelectedQuantity?: number | null;
@@ -190,16 +193,22 @@ export interface CreatePositionRequest {
   name: string;
   quantity: number;
   totalPriceKopecks: number;
+  payerId?: number;
 }
 
 export interface UpdatePositionRequest {
   name: string;
   quantity: number;
   totalPriceKopecks: number;
+  payerId?: number;
 }
 
 export interface MarkSharedRequest {
   forAll: boolean;
+}
+
+export interface SplitPositionRequest {
+  shareCount: number;
 }
 
 export interface ProcessReceiptRequest {

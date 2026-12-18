@@ -25,11 +25,12 @@ import { eventKeys } from '@/features/events/api/queries';
 import { positionKeys, usePositionsQuery } from '@/features/positions/api/queries';
 import { SelectionSummary } from '@/features/selections/ui/SelectionSummary';
 import { selectionItemsForUser } from '@/features/selections/model/selectionSummary';
+import { useSelectionReopen } from '@/features/selections/model/useSelectionReopen';
+import { EventSelectionOverview } from '@/features/selections/ui/EventSelectionOverview';
 import { EventCapacityBar } from '@/features/events/ui/EventCapacityBar';
 import { DeleteEventControl } from '@/features/events/ui/DeleteEventControl';
 import { EventListBack } from '@/features/events/ui/EventListBack';
 import { RevertToDraftControl } from '@/features/events/ui/RevertToDraftControl';
-import { useSelectionReopen } from '@/features/selections/model/useSelectionReopen';
 import { preferredBankLabel } from '@/features/profile/model/banks';
 import * as css from './PaymentScreen.css';
 
@@ -70,23 +71,32 @@ export function PaymentScreen({
     debtKeys.byEvent(eventId),
     eventKeys.detail(eventId),
   ]);
-  const { canReopen, handleReopen, isReopening } = useSelectionReopen(
-    eventId,
-    groupId,
-    event.status,
-    debts,
-  );
+  const { canReopen, handleReopen } = useSelectionReopen(eventId, groupId, event.status, debts);
+  const controlsEvent =
+    currentUserId != null && (currentUserId === event.payerId || currentUserId === event.createdBy);
+  const { data: members } = useGroupMembersQuery(groupId);
+  const personLabel = (userId: number) => {
+    if (userId === currentUserId) return 'Вы';
+    const member = members?.find((item) => item.userId === userId);
+    return member
+      ? memberDisplayLabel(member.displayName, member.telegramUsername)
+      : `Участник #${userId}`;
+  };
   const uploadFile = useUploadFile();
   const confirmDebtor = useConfirmDebtor(debtId, eventId, groupId);
   const inputRef = useRef<HTMLInputElement>(null);
   const [screenshotFileId, setScreenshotFileId] = useState<number | null>(null);
   const [uploading, setUploading] = useState(false);
+  const coveredShares = currentUserId === event.payerId
+    ? 1 + Math.max(0, event.expectedParticipantCount - event.joinedCount)
+    : 1;
   const myItems = selectionItemsForUser(
     positions,
     currentUserId,
     event.expectedParticipantCount,
     currentUserId,
     event.payerId,
+    coveredShares,
   );
 
   const otherDebts = (debts ?? []).filter(
@@ -308,8 +318,10 @@ export function PaymentScreen({
             title="Твои позиции"
             items={myItems}
             onEdit={canReopen ? () => void handleReopen() : undefined}
-            editing={isReopening}
           />
+          {controlsEvent ? (
+            <EventSelectionOverview positions={positions} personLabel={personLabel} />
+          ) : null}
           <RevertToDraftControl groupId={groupId} event={event} currentUserId={currentUserId} />
           <DeleteEventControl groupId={groupId} event={event} currentUserId={currentUserId} />
         </Stack>

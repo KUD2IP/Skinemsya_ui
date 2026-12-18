@@ -85,8 +85,9 @@ export function EventParticipantsScreen({
   const canLeave = event ? canLeaveEvent(event, currentUserId) : false;
   const { data: debts, isLoading: debtsLoading, isError: debtsError } = useEventDebtsQuery(
     eventId,
-    canLeave,
+    event?.currentUserJoined === true,
   );
+  const hasFixedDebts = (debts ?? []).length > 0;
   const transferWaiting =
     currentUserId != null &&
     (debts ?? []).some(
@@ -240,7 +241,7 @@ export function EventParticipantsScreen({
                     {username ? <span className={membersCss.memberUsername}>{username}</span> : null}
                   </span>
                   {role ? <span className={membersCss.rolePill}>{role}</span> : null}
-                  {canRemoveEventParticipant(event, person.userId, currentUserId, group?.ownerId) ? (
+                  {!hasFixedDebts && canRemoveEventParticipant(event, person.userId, currentUserId, group?.ownerId) ? (
                     <IconButton
                       variant="bare"
                       aria-label={`Удалить ${personLabel(person.userId)}`}
@@ -257,10 +258,10 @@ export function EventParticipantsScreen({
             })}
           </div>
 
-          {canLeave && (transferWaiting || leaveDenied) ? (
+          {canLeave && (hasFixedDebts || transferWaiting || leaveDenied) ? (
             <p className={revertCss.lockedNote}>{LEAVE_BLOCKED_BY_TRANSFER}</p>
           ) : null}
-          {canLeave && !transferWaiting && !leaveDenied && !(debtsLoading && !debtsError) ? (
+          {canLeave && !hasFixedDebts && !transferWaiting && !leaveDenied && !(debtsLoading && !debtsError) ? (
             <Button
               type="button"
               variant="secondary"

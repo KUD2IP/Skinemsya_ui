@@ -2,6 +2,7 @@ import { useNavigate } from '@tanstack/react-router';
 import type { DebtResponse, EventResponse } from '@/shared/api';
 import { canReopenSelection } from './selectionSummary';
 
+/** Открывает экран выбора в режиме правки; сервер переоткрывается только при сохранении. */
 export function useSelectionReopen(
   eventId: number,
   groupId: number,
@@ -19,5 +20,5 @@ export function useSelectionReopen(
     });
   };
 
-  return { canReopen, handleReopen, isReopening: false };
+  return { canReopen, handleReopen };
 }

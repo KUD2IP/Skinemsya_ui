@@ -10,7 +10,7 @@ import { positionKeys, usePositionsQuery } from '@/features/positions/api/querie
 import { PaymentScreen } from '@/features/payments';
 import { EventSelectionScreen } from '@/features/selections/ui/EventSelectionScreen';
 import { SelectionSummary } from '@/features/selections/ui/SelectionSummary';
-import { selectionItemsForUser } from '@/features/selections/model/selectionSummary';
+import { canReopenSelection, selectionItemsForUser } from '@/features/selections/model/selectionSummary';
 import { useSelectionReopen } from '@/features/selections/model/useSelectionReopen';
 import { eventKeys, useEventQuery, useJoinEvent } from '../api/queries';
 import { canJoinEvent } from '../model/eventRoster';
@@ -182,31 +182,49 @@ function PayerWaitScreen({
   groupId,
   event,
   currentUserId,
+  selectionCompleted,
 }: {
   groupId: number;
   event: EventResponse;
   currentUserId?: number;
+  selectionCompleted: boolean;
 }) {
-  const { data: positions } = usePositionsQuery(event.id);
+  const { data: positions, isLoading: positionsLoading } = usePositionsQuery(event.id);
   const { data: debts } = useEventDebtsQuery(event.id);
   const { refresh, refreshing } = useScreenRefresh([
     eventKeys.detail(event.id),
     positionKeys.byEvent(event.id),
     debtKeys.byEvent(event.id),
   ]);
-  const { canReopen, handleReopen, isReopening } = useSelectionReopen(
-    event.id,
-    groupId,
-    event.status,
-    debts,
-  );
+  const { canReopen, handleReopen } = useSelectionReopen(event.id, groupId, event.status, debts);
+  const coveredShares = currentUserId === event.payerId
+    ? 1 + Math.max(0, event.expectedParticipantCount - event.joinedCount)
+    : 1;
   const myItems = selectionItemsForUser(
     positions,
     currentUserId,
     event.expectedParticipantCount,
     currentUserId,
     event.payerId,
+    coveredShares,
   );
+
+  // Вошёл после того, как все остальные подтвердили выбор: даём взять то, что осталось.
+  const lateJoiner = !selectionCompleted && canReopen;
+  if (lateJoiner && positionsLoading) return <EventDetailSkeleton />;
+  const hasFreeUnits = (positions ?? []).some(
+    (position) => !position.shared && (position.remainingQuantity ?? 0) > 0,
+  );
+  if (lateJoiner && hasFreeUnits) {
+    return (
+      <EventSelectionScreen
+        groupId={groupId}
+        eventId={event.id}
+        event={event}
+        currentUserId={currentUserId}
+      />
+    );
+  }
 
   return (
     <Screen
@@ -232,7 +250,6 @@ function PayerWaitScreen({
           title="Твои позиции"
           items={myItems}
           onEdit={canReopen ? () => void handleReopen() : undefined}
-          editing={isReopening}
         />
         <RevertToDraftControl groupId={groupId} event={event} currentUserId={currentUserId} />
         <DeleteEventControl groupId={groupId} event={event} currentUserId={currentUserId} />
@@ -325,9 +342,15 @@ export function EventDetailScreen({ groupId, eventId, currentUserId }: EventDeta
   const incomingDebts = (debts ?? []).filter((debt) => debt.creditorId === currentUserId);
   const mySelectionCompleted =
     participantsStatus?.participants.find((p) => p.userId === currentUserId)?.selectionCompleted ?? false;
+  const controlsEvent = isPayer || isOrganizer;
   const showDashboard =
-    myDebts.length === 0 &&
-    (isPayer || incomingDebts.length > 0 || (event.composite && isOrganizer));
+    myDebts.length === 0 && (controlsEvent || incomingDebts.length > 0);
+  const inSelectionPhase = event.status === 'DISTRIBUTION' || event.status === 'CALCULATED';
+  // Правка уже подтверждённого выбора закрыта, как только кто-то нажал «Отправил».
+  const editingSelection =
+    edit === true &&
+    inSelectionPhase &&
+    (!mySelectionCompleted || canReopenSelection(event.status, debts));
 
   const paymentScreen = myDebts[0] ? (
     <PaymentScreen
@@ -348,7 +371,7 @@ export function EventDetailScreen({ groupId, eventId, currentUserId }: EventDeta
     />
   );
 
-  if (edit && (event.status === 'DISTRIBUTION' || event.status === 'CALCULATED')) {
+  if (editingSelection) {
     return (
       <EventSelectionScreen
         groupId={groupId}
@@ -370,7 +393,7 @@ export function EventDetailScreen({ groupId, eventId, currentUserId }: EventDeta
         />
       );
     case 'DISTRIBUTION':
-      if (!mySelectionCompleted) {
+      if (!mySelectionCompleted && !controlsEvent) {
         return (
           <EventSelectionScreen
             groupId={groupId}
@@ -393,7 +416,14 @@ export function EventDetailScreen({ groupId, eventId, currentUserId }: EventDeta
     case 'CALCULATED':
       if (paymentScreen) return paymentScreen;
       if (showDashboard) return dashboard;
-      return <PayerWaitScreen groupId={groupId} event={event} currentUserId={currentUserId} />;
+      return (
+        <PayerWaitScreen
+          groupId={groupId}
+          event={event}
+          currentUserId={currentUserId}
+          selectionCompleted={mySelectionCompleted}
+        />
+      );
     case 'COMPLETED':
       return (
         <CompletedEventSummary

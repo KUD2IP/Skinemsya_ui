@@ -7,8 +7,6 @@ import { haptics } from '@/shared/lib';
 import { Button, Icon, Sheet, Stack, toast } from '@/shared/ui';
 import { useRevertToDraft } from '../api/queries';
 import { canRevertToDraft } from '../model/eventRoster';
-import * as css from './RevertToDraftControl.css';
-
 interface RevertToDraftControlProps {
   groupId: number;
   event: EventResponse;
@@ -27,16 +25,11 @@ export function RevertToDraftControl({
     canRevert,
   );
   const [confirm, setConfirm] = useState(false);
-  const transferMarked = (debts ?? []).some(
-    (debt) => debt.status === 'PENDING_CONFIRMATION' || debt.status === 'PAID',
-  );
+  const hasFixedDebts = (debts ?? []).length > 0;
 
-  if (!canRevert || (debtsLoading && !debtsError)) {
+  // Свои позиции правят через «Изменить»; возврат в подготовку после появления долгов сервер не принимает.
+  if (!canRevert || (debtsLoading && !debtsError) || hasFixedDebts) {
     return null;
-  }
-
-  if (transferMarked) {
-    return <p className={css.lockedNote}>Сбор уже нельзя изменить: кто-то уже скинул.</p>;
   }
 
   const handleRevert = async () => {
@@ -47,17 +40,7 @@ export function RevertToDraftControl({
       setConfirm(false);
     } catch (error) {
       haptics.error();
-      const locked =
-        isApiError(error) &&
-        (error.message.toLowerCase().includes('payment') ||
-          error.message.toLowerCase().includes('draft only before'));
-      toast.error(
-        locked
-          ? 'Вернуть нельзя: кто-то уже отметил перевод'
-          : isApiError(error)
-            ? error.message
-            : 'Не удалось вернуть сбор в подготовку',
-      );
+      toast.error(isApiError(error) ? error.message : 'Не удалось вернуть сбор в подготовку');
     }
   };
 
@@ -79,7 +62,7 @@ export function RevertToDraftControl({
         open={confirm}
         onOpenChange={setConfirm}
         title="Вернуть в подготовку?"
-        description="Выборы участников сбросятся, неоплаченные суммы исчезнут. Позиции останутся — их можно поправить и запустить сбор снова."
+        description="Выборы участников сбросятся. Позиции останутся — их можно поправить и запустить сбор снова."
       >
         <Stack gap={3}>
           <Button

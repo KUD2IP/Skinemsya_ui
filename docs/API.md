@@ -481,25 +481,30 @@ function ProfileScreen() {
 
 | Method | Path | Описание |
 | --- | --- | --- |
-| `GET` | `/events/{eventId}/positions` | список позиций; после выбора — `mySelectedQuantity` и `selectedBy: [{ userId, quantity }]` у всех участников. Shared-позиции отдают пустой `selectedBy`. `linesMerged: true` — несколько одинаковых строк чека сложены в одну |
-| `POST` | `/events/{eventId}/positions` | `{ name, quantity, totalPriceKopecks }` |
-| `PUT` | `/positions/{id}` | обновление позиции |
+| `GET` | `/events/{eventId}/positions` | список позиций; после выбора — `mySelectedQuantity` и `selectedBy: [{ userId, quantity }]` у всех участников. Shared-позиции отдают пустой `selectedBy`. `linesMerged: true` — несколько одинаковых строк чека сложены в одну. У ручной позиции составного сбора `paidByUserId` указывает её плательщика |
+| `POST` | `/events/{eventId}/positions` | `{ name, quantity, totalPriceKopecks, payerId? }`; в составном сборе `payerId` — участник, оплативший ручную позицию (по умолчанию автор запроса) |
+| `PUT` | `/positions/{id}` | обновление позиции, включая `payerId` ручной позиции в составном сборе |
 | `DELETE` | `/positions/{id}` | удаление |
 | `POST` | `/positions/{id}/mark-shared` | `{ forAll: true }` — «На всех» |
+| `POST` | `/positions/{id}/split` | `{ shareCount }` — разделить блюдо на доли или поменять число долей во время выбора (`DISTRIBUTION`). Только для позиции с количеством 1, не «на всех», пока никто из взявших её не подтвердил выбор и сам автор не подтвердил свой; `shareCount` от 2 до ожидаемого числа участников и не меньше уже взятых долей. Вернуть блюдо в «целое» нельзя. После этого `splitCount` в ответе, а `remainingQuantity`, `mySelectedQuantity`, `selectedBy[].quantity` и `PUT selections` считаются в долях; доля = цена / `splitCount`, округление вниз |
 | `POST` | `/events/{eventId}/receipts` | `{ fileId }` — ML-парсинг чека |
 | `GET` | `/events/{eventId}/receipts` | список всех чеков сбора (участники). В Mini App позиции сгруппированы по этим чекам, фото открывается из шапки группы |
 | `POST` | `/events/{eventId}/receipts/{id}/split-tips` | разделить чаевые |
 | `GET` | `/files/{fileId}/content?sharedAccess=true` | изображение чека для участников сбора |
 | `POST` | `/events/{eventId}/send-to-distribution` | запустить сбор → `DISTRIBUTION` (допускается 1 участник) |
-| `POST` | `/events/{eventId}/close` | плательщик закрывает сбор → `COMPLETED` (все долги должны быть `PAID`) |
+| `POST` | `/events/{eventId}/close` | закрыть сбор → `COMPLETED`, когда все долги сбора `PAID`. Сервер пускает плательщика или создателя; в составном сборе UI показывает кнопку только создателю |
 
 ### Selections (event в `DISTRIBUTION`)
 
 | Method | Path | Описание |
 | --- | --- | --- |
 | `PUT` | `/events/{eventId}/selections` | `{ selections: [{ positionId, quantity }] }` |
-| `POST` | `/events/{eventId}/complete-selection` | завершить выбор участника; создаёт предварительный долг для должника |
-| `POST` | `/events/{eventId}/reopen-selection` | открыть выбор заново, пока долги `UNPAID`; в `CALCULATED` откатывает сбор в `DISTRIBUTION`. 409, если кто-то уже нажал «Отправил» |
+| `POST` | `/events/{eventId}/complete-selection` | подтвердить выбор; создаёт прямые долги фактическим плательщикам. Повторный вызов без reopen ничего не меняет |
+| `POST` | `/events/{eventId}/reopen-selection` | снять подтверждение, чтобы поменять выбор. Работает в `DISTRIBUTION` и `CALCULATED`, пока все долги сбора `UNPAID`; `CALCULATED` откатывается в `DISTRIBUTION`. 409, если кто-то уже нажал «Отправил» |
+
+Правка выбора в UI (`?edit=true` на экране сбора): `reopen-selection` → `PUT selections` → `complete-selection` → возврат на тот же сбор. `PUT selections` после подтверждения без reopen сервер отклоняет. Кнопка «Изменить» видна, пока ни один долг сбора не в `PENDING_CONFIRMATION`/`PAID`.
+
+Опоздавшие: сбор уходит в `CALCULATED`, когда выбор подтвердили все, кто уже вошёл. Если потом входит новый участник, а в сборе есть невзятые штуки или доли, `join` возвращает сбор в `DISTRIBUTION`. `PUT selections` от участника без подтверждения в `CALCULATED` делает то же самое сам. Уже созданные долги не меняются. UI в этом случае сразу открывает выбор, а не экран «с нулём».
 
 ### Debts
 

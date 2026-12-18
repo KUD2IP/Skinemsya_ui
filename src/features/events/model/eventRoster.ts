@@ -10,14 +10,14 @@ export function canRevertToDraft(event: EventResponse, userId?: number): boolean
   return event.status === 'DISTRIBUTION' || event.status === 'CALCULATED';
 }
 
-export const LEAVE_BLOCKED_BY_TRANSFER =
-  'Нельзя выйти: вы уже отметили перевод, а плательщик его ещё не подтвердил';
+export const LEAVE_BLOCKED_BY_TRANSFER = 'Нельзя выйти: расчёты по сбору уже начались';
 
 export function leaveBlockedMessage(error: unknown, fallback: string): string {
   if (!isApiError(error)) return fallback;
   const message = error.message.toLowerCase();
   if (
     message.includes('отметили перевод') ||
+    message.includes('начала расчётов') ||
     message.includes('waiting for payer confirmation') ||
     message.includes('open debt') ||
     error.code === 'DOMAIN_CONFLICT' ||
@@ -43,7 +43,7 @@ export function canJoinEvent(event: EventResponse): boolean {
 export function canChangeExpectedCount(event: EventResponse, userId?: number): boolean {
   if (userId == null) return false;
   if (userId !== event.payerId && userId !== event.createdBy) return false;
-  return event.status !== 'COMPLETED';
+  return event.status === 'DRAFT';
 }
 
 export function canDeleteEvent(

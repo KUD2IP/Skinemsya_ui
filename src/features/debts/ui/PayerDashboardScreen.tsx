@@ -31,6 +31,7 @@ import { positionKeys, usePositionsQuery } from '@/features/positions/api/querie
 import { SelectionSummary } from '@/features/selections/ui/SelectionSummary';
 import { selectionItemsForUser } from '@/features/selections/model/selectionSummary';
 import { useSelectionReopen } from '@/features/selections/model/useSelectionReopen';
+import { EventSelectionOverview } from '@/features/selections/ui/EventSelectionOverview';
 import {
   debtKeys,
   useEventDebtsQuery,
@@ -125,13 +126,10 @@ export function PayerDashboardScreen({
     eventKeys.detail(eventId),
   ]);
   const { data: members } = useGroupMembersQuery(groupId);
-  const { data: positions } = usePositionsQuery(eventId);
-  const { canReopen, handleReopen, isReopening } = useSelectionReopen(
-    eventId,
-    groupId,
-    event.status,
-    debts,
-  );
+  const { data: positions } = usePositionsQuery(eventId, {
+    refetchInterval: event.status === 'DISTRIBUTION' ? 5000 : false,
+  });
+  const { canReopen, handleReopen } = useSelectionReopen(eventId, groupId, event.status, debts);
   const remind = useRemindMutation(eventId);
   const confirmAll = useConfirmAll(eventId, groupId);
   const confirmPayer = useConfirmPayer(eventId, groupId);
@@ -168,16 +166,22 @@ export function PayerDashboardScreen({
     };
   }, [pendingDebts.length, refetchDebts]);
 
-  const canCloseEvent = useMemo(() => {
-    if (event.status !== 'CALCULATED') {
-      return false;
-    }
-    const payerDebts = (debts ?? []).filter((d) => d.creditorId === currentUserId);
-    if (payerDebts.length === 0) {
-      return true;
-    }
-    return payerDebts.every((d) => d.status === 'PAID');
-  }, [debts, event.status, currentUserId]);
+  // В составном сборе закрывает только создатель; сервер закрывает, когда оплачены все долги сбора.
+  const isCloser = event.composite
+    ? currentUserId === event.createdBy
+    : currentUserId === event.payerId || currentUserId === event.createdBy;
+  const allDebtsPaid = (debts ?? []).every((debt) => debt.status === 'PAID');
+  const canCloseEvent = event.status === 'CALCULATED' && isCloser && allDebtsPaid;
+  const myIncomingPaid =
+    (debts ?? []).filter((debt) => debt.creditorId === currentUserId).every((debt) => debt.status === 'PAID');
+  const closeHint =
+    event.status !== 'CALCULATED' || canCloseEvent
+      ? null
+      : !isCloser
+        ? myIncomingPaid
+          ? 'Ваши переводы получены. Сбор закроет создатель.'
+          : 'Сбор закроет создатель, когда все переводы подтвердятся.'
+        : 'Закрыть сбор можно, когда все переводы подтверждены.';
 
   const handleConfirmAll = async () => {
     try {
@@ -237,6 +241,26 @@ export function PayerDashboardScreen({
   const completedPayments = status?.completedSelections ?? 0;
   const totalParticipants = status?.totalParticipants ?? 0;
   const [expandedId, setExpandedId] = useState<number | null>(null);
+  const mySelectionCompleted =
+    status?.participants.find((participant) => participant.userId === currentUserId)?.selectionCompleted ?? false;
+  const coveredShares = currentUserId === event.payerId
+    ? 1 + Math.max(0, event.expectedParticipantCount - event.joinedCount)
+    : 1;
+  const myItems = selectionItemsForUser(
+    positions,
+    currentUserId,
+    event.expectedParticipantCount,
+    currentUserId,
+    event.payerId,
+    coveredShares,
+  );
+  const personLabel = (userId: number) => {
+    if (userId === currentUserId) return 'Вы';
+    const member = memberMap.get(userId);
+    return member
+      ? memberDisplayLabel(member.displayName, member.telegramUsername)
+      : `Участник #${userId}`;
+  };
 
   const toggleExpanded = (id: number) => {
     setExpandedId((current) => (current === id ? null : id));
@@ -308,29 +332,34 @@ export function PayerDashboardScreen({
             >
               Напомнить
             </Button>
-            {canReopen ? (
-              <Button
-                type="button"
-                variant="secondary"
-                loading={isReopening}
-                onClick={() => void handleReopen()}
-              >
-                Изменить выбор
-              </Button>
-            ) : null}
           </div>
+          {closeHint ? <p className={css.progressMeta}>{closeHint}</p> : null}
+
+          {event.status === 'DISTRIBUTION' && !mySelectionCompleted ? (
+            <Button type="button" fullWidth onClick={() => void handleReopen()}>
+              Выбрать свои позиции
+            </Button>
+          ) : (
+            <SelectionSummary
+              title="Твои позиции"
+              items={myItems}
+              emptyText="Вы ничего не выбрали"
+              editLabel="Изменить выбор"
+              onEdit={canReopen ? () => void handleReopen() : undefined}
+            />
+          )}
+
+          <EventSelectionOverview positions={positions} personLabel={personLabel} />
 
           <Stack gap={3}>
+            <span className={css.sectionTitle}>Участники</span>
             {status.participants
               .filter((p) => p.userId !== currentUserId)
               .map((participant) => {
-                const member = memberMap.get(participant.userId);
                 const debt = (debts ?? []).find(
                   (item) => item.debtorId === participant.userId && item.creditorId === currentUserId,
                 );
-                const label = member
-                  ? memberDisplayLabel(member.displayName, member.telegramUsername)
-                  : `Участник #${participant.userId}`;
+                const label = personLabel(participant.userId);
                 const statusLabel = participantStatusLabel(
                   debt,
                   participant.debtStatus,

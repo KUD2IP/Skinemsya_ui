@@ -172,6 +172,40 @@ export const footerAmount = style({
   color: vars.color.text.primary,
 });
 
+export const splitMark = style({
+  alignSelf: 'flex-start',
+  fontSize: vars.fontSize.caption,
+  fontWeight: 600,
+  color: vars.color.accent,
+});
+
+export const splitAction = style({
+  alignSelf: 'flex-start',
+  minHeight: vars.size.controlMd,
+  marginBlock: `calc(-1 * ${vars.space[2]})`,
+  padding: 0,
+  border: 'none',
+  background: 'none',
+  font: 'inherit',
+  fontSize: vars.fontSize.bodySm,
+  lineHeight: vars.lineHeight.bodySm,
+  color: vars.color.text.link,
+  cursor: 'pointer',
+  selectors: {
+    '&:focus-visible': {
+      outline: 'none',
+      boxShadow: `0 0 0 3px ${vars.color.focusRing}`,
+      borderRadius: vars.radius.sm,
+    },
+  },
+});
+
+export const editNote = style({
+  margin: 0,
+  fontSize: vars.fontSize.bodySm,
+  color: vars.color.text.secondary,
+});
+
 export const waitCard = style({
   padding: vars.space[6],
   borderRadius: vars.radius.lg,

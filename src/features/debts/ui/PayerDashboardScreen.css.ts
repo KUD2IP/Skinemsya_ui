@@ -17,6 +17,12 @@ export const progressMeta = style({
   color: vars.color.text.secondary,
 });
 
+export const sectionTitle = style({
+  fontSize: vars.fontSize.bodySm,
+  fontWeight: 600,
+  color: vars.color.text.secondary,
+});
+
 export const participantRow = style({
   display: 'flex',
   flexDirection: 'column',

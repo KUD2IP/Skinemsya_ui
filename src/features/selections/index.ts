@@ -1,5 +1,6 @@
 export { useUpdateSelections, useCompleteSelection, useReopenSelection } from './api/queries';
 export { EventSelectionScreen } from './ui/EventSelectionScreen';
 export { SelectionSummary } from './ui/SelectionSummary';
+export { EventSelectionOverview } from './ui/EventSelectionOverview';
 export { selectionItemsForUser, canReopenSelection } from './model/selectionSummary';
 export { useSelectionReopen } from './model/useSelectionReopen';

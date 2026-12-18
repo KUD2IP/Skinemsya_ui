@@ -47,9 +47,9 @@ import {
   useProcessReceipt,
   useSplitTips,
 } from '../api/queries';
+import { groupManualPositionsByPayer } from '../model/manualPayerGroups';
 import { AddPositionSheet } from './AddPositionSheet';
 import { EditPositionSheet } from './EditPositionSheet';
-import { CompositeExampleSheet } from './CompositeExampleSheet';
 import { PhotoOrderSheet } from './PhotoOrderSheet';
 import { ReceiptGroup } from './ReceiptGroup';
 import { ReceiptParseStage } from './ReceiptParseStage';
@@ -68,24 +68,6 @@ interface EventPositionsScreenProps {
 }
 
 type ParsePhase = 'idle' | 'uploading' | 'processing' | 'success' | 'failed';
-
-const COMPOSITE_EXAMPLE_SEEN = 'skinemsya.compositeExampleSeen';
-
-function compositeExampleSeen(): boolean {
-  try {
-    return localStorage.getItem(COMPOSITE_EXAMPLE_SEEN) === '1';
-  } catch {
-    return true;
-  }
-}
-
-function rememberCompositeExample() {
-  try {
-    localStorage.setItem(COMPOSITE_EXAMPLE_SEEN, '1');
-  } catch {
-    // приватный режим не мешает открыть пример ещё раз
-  }
-}
 
 export function EventPositionsScreen({
   groupId,
@@ -124,7 +106,6 @@ export function EventPositionsScreen({
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [confirmSecond, setConfirmSecond] = useState(false);
   const [pendingPhotos, setPendingPhotos] = useState<File[]>([]);
-  const [exampleOpen, setExampleOpen] = useState(false);
   const [discardingManual, setDiscardingManual] = useState(false);
   const openPicker = useRef<(() => void) | null>(null);
   const bindOpen = useCallback((open: () => void) => {
@@ -140,11 +121,16 @@ export function EventPositionsScreen({
   const localRequisitesReady = Boolean(
     payerProfile?.phone?.trim() || payerProfile?.paymentDetails?.trim(),
   );
-  const iPaidAReceipt =
+  const iPaid =
     event.composite &&
-    (receipts ?? []).some((receipt) => (receipt.paidByUserId ?? event.payerId) === currentUserId);
+    ((receipts ?? []).some((receipt) => (receipt.paidByUserId ?? event.payerId) === currentUserId) ||
+      (positions ?? []).some(
+        (position) =>
+          position.receiptId == null &&
+          (position.paidByUserId ?? event.payerId) === currentUserId,
+      ));
   const payerHasDetails = event.composite
-    ? event.payersRequisitesReady && (!iPaidAReceipt || localRequisitesReady)
+    ? event.payersRequisitesReady && (!iPaid || localRequisitesReady)
     : isPayer
       ? localRequisitesReady
       : event.payerRequisitesReady;
@@ -343,11 +329,6 @@ export function EventPositionsScreen({
     />
   );
 
-  const openCompositeExample = () => {
-    rememberCompositeExample();
-    setExampleOpen(true);
-  };
-
   const renderGroups = () => {
     const manual = (positions ?? []).filter((position) => position.receiptId == null);
     const numbered = event.composite || receiptGroups.length > 1;
@@ -406,15 +387,27 @@ export function EventPositionsScreen({
             </ReceiptGroup>
           );
         })}
-        {manual.length > 0 ? (
-          <ReceiptGroup
-            title="Вручную"
-            discarding={discardingManual}
-            onDiscard={event.status === 'DRAFT' ? () => void handleDiscardManual() : undefined}
-          >
-            {manual.map((position) => renderPosition(position))}
-          </ReceiptGroup>
-        ) : null}
+        {event.composite
+          ? groupManualPositionsByPayer(manual, event.payerId).map(({ payerId, positions: lines }) => (
+              <ReceiptGroup
+                key={`manual-${payerId}`}
+                title={memberName(payerId)}
+                payer={<span className={css.meta}>Ручные позиции</span>}
+                discarding={discardingManual}
+                onDiscard={event.status === 'DRAFT' ? () => void handleDiscardManual() : undefined}
+              >
+                {lines.map((position) => renderPosition(position))}
+              </ReceiptGroup>
+            ))
+          : manual.length > 0 ? (
+              <ReceiptGroup
+                title="Вручную"
+                discarding={discardingManual}
+                onDiscard={event.status === 'DRAFT' ? () => void handleDiscardManual() : undefined}
+              >
+                {manual.map((position) => renderPosition(position))}
+              </ReceiptGroup>
+            ) : null}
       </>
     );
   };
@@ -460,9 +453,6 @@ export function EventPositionsScreen({
                   onChange={(checked) => {
                     void setComposite
                       .mutateAsync(checked)
-                      .then(() => {
-                        if (checked && !compositeExampleSeen()) openCompositeExample();
-                      })
                       .catch((error) => {
                         haptics.error();
                         toast.error(
@@ -473,9 +463,6 @@ export function EventPositionsScreen({
                 >
                   Составной чек
                 </Switch>
-                <button type="button" className={css.exampleLink} onClick={openCompositeExample}>
-                  Пример
-                </button>
               </div>
             ) : null}
             <div className={css.uploadRow}>
@@ -534,7 +521,7 @@ export function EventPositionsScreen({
                       ? 'Добавьте телефон для СБП, чтобы запустить сбор'
                       : 'Плательщик должен указать телефон для СБП в профиле'}
                 </span>
-                {(isPayer || iPaidAReceipt) && !localRequisitesReady ? (
+                {(isPayer || iPaid) && !localRequisitesReady ? (
                   <Button
                     type="button"
                     variant="secondary"
@@ -584,7 +571,14 @@ export function EventPositionsScreen({
         </div>
       )}
 
-      <AddPositionSheet open={adding} onOpenChange={setAdding} eventId={eventId} />
+      <AddPositionSheet
+        open={adding}
+        onOpenChange={setAdding}
+        eventId={eventId}
+        composite={event.composite}
+        payerOptions={payerOptions}
+        defaultPayerId={currentUserId ?? event.payerId}
+      />
 
       <EditPositionSheet
         open={editingPosition != null}
@@ -593,6 +587,9 @@ export function EventPositionsScreen({
         }}
         eventId={eventId}
         position={editingPosition}
+        composite={event.composite}
+        payerOptions={payerOptions}
+        defaultPayerId={event.payerId}
       />
 
       <Sheet
@@ -638,8 +635,6 @@ export function EventPositionsScreen({
           </Button>
         </Stack>
       </Sheet>
-
-      <CompositeExampleSheet open={exampleOpen} onOpenChange={setExampleOpen} />
 
       <PhotoOrderSheet
         files={pendingPhotos}

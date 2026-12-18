@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -6,7 +6,7 @@ import type { PositionResponse } from '@/shared/api';
 import { useUpdatePosition } from '../api/queries';
 import { isApiError } from '@/shared/api';
 import { haptics, rublesToKopecks } from '@/shared/lib';
-import { Button, FieldGroup, Input, Sheet, Stack, toast } from '@/shared/ui';
+import { Button, FieldGroup, Input, SelectField, Sheet, Stack, toast } from '@/shared/ui';
 
 const schema = z.object({
   name: z.string().trim().min(1, 'Укажите название').max(255),
@@ -24,11 +24,19 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
+interface PayerOption {
+  value: number;
+  label: string;
+}
+
 interface EditPositionSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   eventId: number;
   position: PositionResponse | null;
+  composite: boolean;
+  payerOptions: PayerOption[];
+  defaultPayerId?: number;
 }
 
 function toPriceRubles(kopecks: number): string {
@@ -40,8 +48,13 @@ export function EditPositionSheet({
   onOpenChange,
   eventId,
   position,
+  composite,
+  payerOptions,
+  defaultPayerId,
 }: EditPositionSheetProps) {
   const update = useUpdatePosition(eventId);
+  const [payerId, setPayerId] = useState(0);
+  const manualComposite = composite && position?.receiptId == null;
   const {
     register,
     handleSubmit,
@@ -59,11 +72,21 @@ export function EditPositionSheet({
         quantity: String(position.quantity),
         priceRubles: toPriceRubles(position.totalPriceKopecks),
       });
+      const initialPayerId = position.paidByUserId ?? defaultPayerId ?? 0;
+      setPayerId(
+        payerOptions.some((option) => option.value === initialPayerId)
+          ? initialPayerId
+          : (payerOptions[0]?.value ?? 0),
+      );
     }
-  }, [open, position, reset]);
+  }, [open, position, reset, payerOptions, defaultPayerId]);
 
   const onSubmit = handleSubmit(async (values) => {
     if (!position) return;
+    if (manualComposite && !payerId) {
+      toast.error('Выберите, кто оплатил позицию');
+      return;
+    }
     try {
       await update.mutateAsync({
         id: position.id,
@@ -71,6 +94,7 @@ export function EditPositionSheet({
           name: values.name.trim(),
           quantity: Number.parseInt(values.quantity, 10),
           totalPriceKopecks: rublesToKopecks(values.priceRubles),
+          payerId: manualComposite ? payerId : undefined,
         },
       });
       haptics.success();
@@ -95,7 +119,24 @@ export function EditPositionSheet({
           <FieldGroup label="Сумма, ₽" error={errors.priceRubles?.message}>
             <Input {...register('priceRubles')} inputMode="decimal" />
           </FieldGroup>
-          <Button type="submit" fullWidth loading={isSubmitting || update.isPending}>
+          {manualComposite ? (
+            <FieldGroup label="Кто оплатил">
+              <SelectField
+                ariaLabel="Кто оплатил позицию"
+                pickerTitle="Кто оплатил"
+                items={payerOptions}
+                value={payerId || null}
+                placeholder="Выберите участника"
+                onChange={setPayerId}
+              />
+            </FieldGroup>
+          ) : null}
+          <Button
+            type="submit"
+            fullWidth
+            loading={isSubmitting || update.isPending}
+            disabled={manualComposite && !payerId}
+          >
             Сохранить
           </Button>
         </Stack>

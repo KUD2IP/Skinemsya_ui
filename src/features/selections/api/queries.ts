@@ -37,8 +37,8 @@ export function useCompleteSelection(eventId: number, groupId: number) {
   });
 }
 
-export function useReopenSelection(eventId: number, groupId: number) {
-  const queryClient = useQueryClient();
+/** Снимает подтверждение выбора, чтобы PUT selections снова принимался. Только пока все долги UNPAID. */
+export function useReopenSelection(eventId: number) {
   return useMutation({
     mutationFn: async () => {
       try {
@@ -46,13 +46,6 @@ export function useReopenSelection(eventId: number, groupId: number) {
       } catch (error) {
         throw await toApiError(error);
       }
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: eventKeys.detail(eventId) });
-      void queryClient.invalidateQueries({ queryKey: eventKeys.byGroup(groupId) });
-      void queryClient.invalidateQueries({ queryKey: debtKeys.byEvent(eventId) });
-      void queryClient.invalidateQueries({ queryKey: debtKeys.participants(eventId) });
-      void queryClient.invalidateQueries({ queryKey: positionKeys.byEvent(eventId) });
     },
   });
 }

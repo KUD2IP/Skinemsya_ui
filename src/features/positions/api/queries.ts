@@ -6,6 +6,7 @@ import type {
   PositionResponse,
   ProcessReceiptRequest,
   ReceiptResponse,
+  SplitPositionRequest,
   UpdatePositionRequest,
 } from '@/shared/api';
 
@@ -48,6 +49,7 @@ export function useCreatePosition(eventId: number) {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: positionKeys.byEvent(eventId) });
+      void queryClient.invalidateQueries({ queryKey: ['events', 'detail', eventId] });
     },
   });
 }
@@ -65,6 +67,7 @@ export function useUpdatePosition(eventId: number) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: positionKeys.byEvent(eventId) });
       void queryClient.invalidateQueries({ queryKey: receiptKeys.byEvent(eventId) });
+      void queryClient.invalidateQueries({ queryKey: ['events', 'detail', eventId] });
     },
   });
 }
@@ -97,6 +100,31 @@ export function useDeletePosition(eventId: number) {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey });
       void queryClient.invalidateQueries({ queryKey: receiptKeys.byEvent(eventId) });
+      void queryClient.invalidateQueries({ queryKey: ['events', 'detail', eventId] });
+    },
+  });
+}
+
+/** Делит блюдо из одной штуки на доли во время выбора. Отменить деление нельзя. */
+export function useSplitPosition(eventId: number) {
+  const queryClient = useQueryClient();
+  const queryKey = positionKeys.byEvent(eventId);
+
+  return useMutation({
+    mutationFn: async ({ id, body }: { id: number; body: SplitPositionRequest }) => {
+      try {
+        return await api.post(`positions/${id}/split`, { json: body }).json<PositionResponse>();
+      } catch (error) {
+        throw await toApiError(error);
+      }
+    },
+    onSuccess: (updated) => {
+      queryClient.setQueryData<PositionResponse[]>(queryKey, (old) =>
+        old?.map((position) => (position.id === updated.id ? updated : position)),
+      );
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey });
     },
   });
 }
