@@ -1,4 +1,5 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { CaretDown, CaretUp } from '@phosphor-icons/react';
 import type { DebtResponse, EventResponse } from '@/shared/api';
 import { groupKeys, useGroupMembersQuery } from '@/features/groups/api/queries';
 import {
@@ -12,6 +13,7 @@ import {
   Badge,
   Button,
   EmptyState,
+  Icon,
   RefreshIconButton,
   Screen,
   SkeletonCard,
@@ -25,7 +27,10 @@ import { DeleteEventControl } from '@/features/events/ui/DeleteEventControl';
 import { EventListBack } from '@/features/events/ui/EventListBack';
 import { RevertToDraftControl } from '@/features/events/ui/RevertToDraftControl';
 import { FilePreview } from '@/features/files/ui/FilePreview';
+import { positionKeys, usePositionsQuery } from '@/features/positions/api/queries';
 import { MyPositionsButton } from '@/features/selections/ui/MyPositionsButton';
+import { SelectionSummary } from '@/features/selections/ui/SelectionSummary';
+import { selectionItemsForUser } from '@/features/selections/model/selectionSummary';
 import { useSelectionReopen } from '@/features/selections/model/useSelectionReopen';
 import {
   debtKeys,
@@ -113,11 +118,14 @@ export function PayerDashboardScreen({
 }: PayerDashboardScreenProps) {
   const { data: status, isLoading, isError } = useParticipantsStatusQuery(eventId);
   const { data: debts, refetch: refetchDebts } = useEventDebtsQuery(eventId);
+  const { data: positions } = usePositionsQuery(eventId);
+  const [expandedUserId, setExpandedUserId] = useState<number | null>(null);
   const { refresh, refreshing } = useScreenRefresh([
     debtKeys.participants(eventId),
     debtKeys.byEvent(eventId),
     groupKeys.members(groupId),
     eventKeys.detail(eventId),
+    positionKeys.byEvent(eventId),
   ]);
   const { data: members } = useGroupMembersQuery(groupId);
   const { canReopen, handleReopen } = useSelectionReopen(eventId, groupId, event.status);
@@ -335,9 +343,23 @@ export function PayerDashboardScreen({
                 );
                 const showConfirm = debt ? canPayerConfirm(debt) : false;
                 const showDispute = debt ? canPayerDispute(debt) : false;
+                const expanded = expandedUserId === participant.userId;
+                const items = selectionItemsForUser(
+                  positions,
+                  participant.userId,
+                  event.expectedParticipantCount,
+                  currentUserId,
+                  event.payerId,
+                );
                 return (
                   <div key={participant.userId} className={css.participantRow}>
-                    <div className={css.participantHeader}>
+                    <button
+                      type="button"
+                      className={css.participantHeader}
+                      aria-expanded={expanded}
+                      aria-controls={`dashboard-participant-${participant.userId}`}
+                      onClick={() => setExpandedUserId(expanded ? null : participant.userId)}
+                    >
                       <div className={css.participantMain}>
                         <span className={css.participantName}>{label}</span>
                         {debt ? (
@@ -347,7 +369,15 @@ export function PayerDashboardScreen({
                       <Badge tone={participantBadgeTone(debt, participant.debtStatus)}>
                         {statusLabel}
                       </Badge>
-                    </div>
+                      <span className={css.caret}>
+                        <Icon icon={expanded ? CaretUp : CaretDown} size="sm" />
+                      </span>
+                    </button>
+                    {expanded ? (
+                      <div id={`dashboard-participant-${participant.userId}`}>
+                        <SelectionSummary items={items} variant="plain" emptyText="Позиции не выбраны" />
+                      </div>
+                    ) : null}
                     {debt && shouldShowPaymentProof(debt) ? (
                       <FilePreview
                         fileId={debt.screenshotFileId!}

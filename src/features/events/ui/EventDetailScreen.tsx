@@ -1,5 +1,6 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearch } from '@tanstack/react-router';
+import { CaretDown, CaretUp } from '@phosphor-icons/react';
 import { PayerDashboardScreen, debtKeys, useParticipantsStatusQuery } from '@/features/debts';
 import { useEventDebtsQuery } from '@/features/debts/api/queries';
 import { groupKeys, useGroupMembersQuery } from '@/features/groups/api/queries';
@@ -9,7 +10,8 @@ import { positionKeys, usePositionsQuery } from '@/features/positions/api/querie
 import { PaymentScreen } from '@/features/payments';
 import { EventSelectionScreen } from '@/features/selections/ui/EventSelectionScreen';
 import { MyPositionsButton } from '@/features/selections/ui/MyPositionsButton';
-import { canReopenSelection } from '@/features/selections/model/selectionSummary';
+import { SelectionSummary } from '@/features/selections/ui/SelectionSummary';
+import { canReopenSelection, selectionItemsForUser } from '@/features/selections/model/selectionSummary';
 import { useSelectionReopen } from '@/features/selections/model/useSelectionReopen';
 import { eventKeys, useEventQuery, useJoinEvent } from '../api/queries';
 import { canJoinEvent } from '../model/eventRoster';
@@ -24,6 +26,7 @@ import {
   Button,
   Card,
   EmptyState,
+  Icon,
   RefreshIconButton,
   Screen,
   Stack,
@@ -57,6 +60,7 @@ function CompletedEventSummary({
   const { data: members } = useGroupMembersQuery(groupId);
   const { data: positions } = usePositionsQuery(event.id);
   const { data: participantsStatus } = useParticipantsStatusQuery(event.id);
+  const [expandedUserId, setExpandedUserId] = useState<number | null>(null);
   const { refresh, refreshing } = useScreenRefresh([
     eventKeys.detail(event.id),
     debtKeys.byEvent(event.id),
@@ -103,6 +107,7 @@ function CompletedEventSummary({
       ? memberDisplayLabel(member.displayName, member.telegramUsername)
       : `Участник #${userId}`;
   };
+  const totalKopecks = (positions ?? []).reduce((sum, position) => sum + position.totalPriceKopecks, 0);
 
   return (
     <Screen
@@ -118,27 +123,40 @@ function CompletedEventSummary({
         <EventCapacityBar event={event} currentUserId={currentUserId} />
 
         <Stack gap={3}>
-          <span className={css.meta}>Итоги по участникам</span>
+          <div className={css.participantMain}>
+            <span className={css.meta}>Итоги по участникам</span>
+            <span className={css.participantAmount}>Общая сумма: {formatMoney(totalKopecks)}</span>
+          </div>
           {people.map((person) => {
             const paid = event.composite
               ? (positions ?? []).some((position) => position.paidByUserId === person.userId) ||
                 (debts ?? []).some((item) => item.creditorId === person.userId)
               : person.userId === event.payerId;
             const personDebts = (debts ?? []).filter((item) => item.debtorId === person.userId);
-            const debtTotal = personDebts.reduce((sum, item) => sum + item.amountKopecks, 0);
             const debt = personDebts[0];
             const isCreator = person.userId === event.createdBy;
+            const expanded = expandedUserId === person.userId;
+            const items = selectionItemsForUser(
+              positions,
+              person.userId,
+              event.expectedParticipantCount,
+              currentUserId,
+              event.payerId,
+            );
+            const participationTotal = items.reduce((sum, item) => sum + item.amountKopecks, 0);
 
             return (
               <div key={person.userId} className={css.participantRow}>
-                <div className={css.participantHeader}>
+                <button
+                  type="button"
+                  className={css.participantHeader}
+                  aria-expanded={expanded}
+                  aria-controls={`completed-participant-${person.userId}`}
+                  onClick={() => setExpandedUserId(expanded ? null : person.userId)}
+                >
                   <div className={css.participantMain}>
                     <span className={css.participantName}>{personLabel(person.userId)}</span>
-                    {personDebts.length > 0 ? (
-                      <span className={css.participantAmount}>{formatMoney(debtTotal)}</span>
-                    ) : paid ? (
-                      <span className={css.participantAmount}>Платил</span>
-                    ) : null}
+                    <span className={css.participantAmount}>{formatMoney(participationTotal)}</span>
                   </div>
                   <Badge tone={isCreator || paid ? 'brand' : 'success'}>
                     {isCreator
@@ -149,7 +167,15 @@ function CompletedEventSummary({
                           ? debtStatusLabel(debt.status)
                           : zeroDebtStatusLabel(person.selectionCompleted)}
                   </Badge>
-                </div>
+                  <span className={css.caret}>
+                    <Icon icon={expanded ? CaretUp : CaretDown} size="sm" />
+                  </span>
+                </button>
+                {expanded ? (
+                  <div id={`completed-participant-${person.userId}`}>
+                    <SelectionSummary items={items} variant="plain" emptyText="Позиции не выбраны" />
+                  </div>
+                ) : null}
               </div>
             );
           })}
