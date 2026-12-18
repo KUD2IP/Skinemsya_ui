@@ -60,9 +60,14 @@ export function canRemoveEventParticipant(
   targetUserId: number,
   currentUserId?: number,
   groupOwnerId?: number,
+  debts: { creditorId: number; debtorId: number; status: string }[] = [],
 ): boolean {
-  if (currentUserId == null || groupOwnerId == null) return false;
-  if (currentUserId !== groupOwnerId) return false;
+  if (currentUserId == null) return false;
+  const canManage = currentUserId === event.createdBy || currentUserId === groupOwnerId;
+  if (!canManage) return false;
   if (targetUserId === event.payerId || targetUserId === event.createdBy) return false;
-  return event.status !== 'COMPLETED';
+  if (event.status === 'COMPLETED') return false;
+  if (debts.some((debt) => debt.creditorId === targetUserId)) return false;
+  if (debts.some((debt) => debt.debtorId === targetUserId && debt.status === 'PAID')) return false;
+  return true;
 }

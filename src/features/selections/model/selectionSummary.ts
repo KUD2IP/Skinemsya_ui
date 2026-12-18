@@ -1,4 +1,4 @@
-import type { DebtResponse, EventResponse, PositionResponse } from '@/shared/api';
+import type { EventResponse, PositionResponse } from '@/shared/api';
 
 export interface SelectionSummaryItem {
   positionId: number;
@@ -129,7 +129,8 @@ export function selectionItemsForUser(
       continue;
     }
     let quantity = quantityForUser(position, userId, currentUserId);
-    if (payerId != null && userId === payerId) {
+    const positionPayerId = position.paidByUserId ?? payerId;
+    if (positionPayerId != null && userId === positionPayerId) {
       quantity += leftoverQuantity(position);
     }
     if (quantity <= 0) continue;
@@ -146,15 +147,15 @@ export function selectionItemsForUser(
   return items;
 }
 
-/** Выбор можно поменять, пока в сборе никто не нажал «Отправил». */
-export function canReopenSelection(
-  eventStatus: EventResponse['status'],
-  debts: DebtResponse[] | undefined,
-): boolean {
-  if (eventStatus !== 'DISTRIBUTION' && eventStatus !== 'CALCULATED') {
-    return false;
-  }
-  return !(debts ?? []).some(
-    (debt) => debt.status === 'PENDING_CONFIRMATION' || debt.status === 'PAID',
-  );
+/** Фактический плательщик позиции. Без paidByUserId остаётся плательщик сбора. */
+export function positionPayerId(
+  position: Pick<PositionResponse, 'paidByUserId'>,
+  fallbackPayerId?: number | null,
+): number | null {
+  return position.paidByUserId ?? fallbackPayerId ?? null;
+}
+
+/** Выбор можно открыть снова, пока сбор не закрыт. Переводы этому не мешают. */
+export function canReopenSelection(eventStatus: EventResponse['status']): boolean {
+  return eventStatus === 'DISTRIBUTION' || eventStatus === 'CALCULATED';
 }

@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
-import { CaretDown, CaretRight } from '@phosphor-icons/react';
+import { useEffect, useMemo } from 'react';
 import type { DebtResponse, EventResponse } from '@/shared/api';
 import { groupKeys, useGroupMembersQuery } from '@/features/groups/api/queries';
 import {
@@ -13,7 +12,6 @@ import {
   Badge,
   Button,
   EmptyState,
-  Icon,
   RefreshIconButton,
   Screen,
   SkeletonCard,
@@ -27,11 +25,8 @@ import { DeleteEventControl } from '@/features/events/ui/DeleteEventControl';
 import { EventListBack } from '@/features/events/ui/EventListBack';
 import { RevertToDraftControl } from '@/features/events/ui/RevertToDraftControl';
 import { FilePreview } from '@/features/files/ui/FilePreview';
-import { positionKeys, usePositionsQuery } from '@/features/positions/api/queries';
-import { SelectionSummary } from '@/features/selections/ui/SelectionSummary';
-import { selectionItemsForUser } from '@/features/selections/model/selectionSummary';
+import { MyPositionsButton } from '@/features/selections/ui/MyPositionsButton';
 import { useSelectionReopen } from '@/features/selections/model/useSelectionReopen';
-import { EventSelectionOverview } from '@/features/selections/ui/EventSelectionOverview';
 import {
   debtKeys,
   useEventDebtsQuery,
@@ -122,14 +117,10 @@ export function PayerDashboardScreen({
     debtKeys.participants(eventId),
     debtKeys.byEvent(eventId),
     groupKeys.members(groupId),
-    positionKeys.byEvent(eventId),
     eventKeys.detail(eventId),
   ]);
   const { data: members } = useGroupMembersQuery(groupId);
-  const { data: positions } = usePositionsQuery(eventId, {
-    refetchInterval: event.status === 'DISTRIBUTION' ? 5000 : false,
-  });
-  const { canReopen, handleReopen } = useSelectionReopen(eventId, groupId, event.status, debts);
+  const { canReopen, handleReopen } = useSelectionReopen(eventId, groupId, event.status);
   const remind = useRemindMutation(eventId);
   const confirmAll = useConfirmAll(eventId, groupId);
   const confirmPayer = useConfirmPayer(eventId, groupId);
@@ -240,30 +231,14 @@ export function PayerDashboardScreen({
 
   const completedPayments = status?.completedSelections ?? 0;
   const totalParticipants = status?.totalParticipants ?? 0;
-  const [expandedId, setExpandedId] = useState<number | null>(null);
   const mySelectionCompleted =
     status?.participants.find((participant) => participant.userId === currentUserId)?.selectionCompleted ?? false;
-  const coveredShares = currentUserId === event.payerId
-    ? 1 + Math.max(0, event.expectedParticipantCount - event.joinedCount)
-    : 1;
-  const myItems = selectionItemsForUser(
-    positions,
-    currentUserId,
-    event.expectedParticipantCount,
-    currentUserId,
-    event.payerId,
-    coveredShares,
-  );
   const personLabel = (userId: number) => {
     if (userId === currentUserId) return 'Вы';
     const member = memberMap.get(userId);
     return member
       ? memberDisplayLabel(member.displayName, member.telegramUsername)
       : `Участник #${userId}`;
-  };
-
-  const toggleExpanded = (id: number) => {
-    setExpandedId((current) => (current === id ? null : id));
   };
 
   return (
@@ -340,16 +315,8 @@ export function PayerDashboardScreen({
               Выбрать свои позиции
             </Button>
           ) : (
-            <SelectionSummary
-              title="Твои позиции"
-              items={myItems}
-              emptyText="Вы ничего не выбрали"
-              editLabel="Изменить выбор"
-              onEdit={canReopen ? () => void handleReopen() : undefined}
-            />
+            <MyPositionsButton canEdit={canReopen} onOpen={() => void handleReopen()} />
           )}
-
-          <EventSelectionOverview positions={positions} personLabel={personLabel} />
 
           <Stack gap={3}>
             <span className={css.sectionTitle}>Участники</span>
@@ -368,30 +335,9 @@ export function PayerDashboardScreen({
                 );
                 const showConfirm = debt ? canPayerConfirm(debt) : false;
                 const showDispute = debt ? canPayerDispute(debt) : false;
-                const participantItems = selectionItemsForUser(
-                  positions,
-                  participant.userId,
-                  status.expectedParticipantCount ?? event.expectedParticipantCount,
-                  currentUserId,
-                  event.payerId,
-                );
-                const isExpanded = expandedId === participant.userId;
-
                 return (
                   <div key={participant.userId} className={css.participantRow}>
-                    <button
-                      type="button"
-                      className={css.participantHeader}
-                      aria-expanded={isExpanded}
-                      onClick={() => {
-                        toggleExpanded(participant.userId);
-                      }}
-                    >
-                      <Icon
-                        icon={isExpanded ? CaretDown : CaretRight}
-                        size="sm"
-                        className={css.caret}
-                      />
+                    <div className={css.participantHeader}>
                       <div className={css.participantMain}>
                         <span className={css.participantName}>{label}</span>
                         {debt ? (
@@ -401,10 +347,7 @@ export function PayerDashboardScreen({
                       <Badge tone={participantBadgeTone(debt, participant.debtStatus)}>
                         {statusLabel}
                       </Badge>
-                    </button>
-                    {isExpanded ? (
-                      <SelectionSummary items={participantItems} variant="plain" />
-                    ) : null}
+                    </div>
                     {debt && shouldShowPaymentProof(debt) ? (
                       <FilePreview
                         fileId={debt.screenshotFileId!}

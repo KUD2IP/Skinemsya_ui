@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { Trash } from '@phosphor-icons/react';
 import { telegramPhotoUrl } from '@/features/auth';
 import { debtKeys, useEventDebtsQuery, useParticipantsStatusQuery } from '@/features/debts';
+import { usePositionsQuery } from '@/features/positions/api/queries';
 import { groupKeys, useGroupMembersQuery, useGroupQuery } from '@/features/groups/api/queries';
 import { InviteLinkButton } from '@/features/groups/ui/InviteLinkButton';
 import * as membersCss from '@/features/groups/ui/GroupMembers.css';
@@ -83,6 +84,7 @@ export function EventParticipantsScreen({
 
   const people = status?.participants ?? [];
   const canLeave = event ? canLeaveEvent(event, currentUserId) : false;
+  const { data: positions } = usePositionsQuery(eventId);
   const { data: debts, isLoading: debtsLoading, isError: debtsError } = useEventDebtsQuery(
     eventId,
     event?.currentUserJoined === true,
@@ -175,8 +177,13 @@ export function EventParticipantsScreen({
 
   const personRole = (userId: number) => {
     if (!event) return null;
-    if (userId === event.payerId) return 'Плательщик';
+    const paid = event.composite
+      ? (positions ?? []).some((position) => position.paidByUserId === userId) ||
+        (debts ?? []).some((debt) => debt.creditorId === userId)
+      : userId === event.payerId;
+    if (userId === event.createdBy && paid) return 'Создатель · платил';
     if (userId === event.createdBy) return 'Создатель';
+    if (paid) return 'Плательщик';
     return null;
   };
 
@@ -241,7 +248,7 @@ export function EventParticipantsScreen({
                     {username ? <span className={membersCss.memberUsername}>{username}</span> : null}
                   </span>
                   {role ? <span className={membersCss.rolePill}>{role}</span> : null}
-                  {!hasFixedDebts && canRemoveEventParticipant(event, person.userId, currentUserId, group?.ownerId) ? (
+                  {!(debtsLoading && !debtsError) && canRemoveEventParticipant(event, person.userId, currentUserId, group?.ownerId, debts ?? []) ? (
                     <IconButton
                       variant="bare"
                       aria-label={`Удалить ${personLabel(person.userId)}`}

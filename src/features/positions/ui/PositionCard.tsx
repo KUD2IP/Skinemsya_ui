@@ -21,6 +21,8 @@ interface PositionCardProps {
   onEdit?: (position: PositionResponse) => void;
   onDelete?: (id: number) => void;
   deleting?: boolean;
+  /** Фактический плательщик этой позиции. */
+  payerLabel?: string;
 }
 
 export function PositionCard({
@@ -35,6 +37,7 @@ export function PositionCard({
   onEdit,
   onDelete,
   deleting,
+  payerLabel,
 }: PositionCardProps) {
   const split = isSplit(position);
   const splitCount = position.splitCount ?? 0;
@@ -65,6 +68,7 @@ export function PositionCard({
         <div className={css.nameBlock}>
           <div className={css.name}>{position.name}</div>
           {position.shared ? <div className={css.sharedLabel}>На всех</div> : null}
+          {payerLabel ? <div className={css.meta}>Платил {payerLabel}</div> : null}
 
           <div className={css.meta}>
             {position.quantity} шт.

@@ -325,6 +325,11 @@ export function EventPositionsScreen({
     <PositionCard
       key={position.id}
       position={position}
+      payerLabel={
+        event.composite && position.paidByUserId != null
+          ? memberName(position.paidByUserId)
+          : undefined
+      }
       onEdit={(item) => setEditingPosition(item)}
       onSplit={setSplitTarget}
       onUnsplit={(id) =>

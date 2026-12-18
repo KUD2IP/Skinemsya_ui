@@ -37,7 +37,7 @@ export function useCompleteSelection(eventId: number, groupId: number) {
   });
 }
 
-/** Снимает подтверждение выбора, чтобы PUT selections снова принимался. Только пока все долги UNPAID. */
+/** Снимает подтверждение выбора, чтобы PUT selections снова принимался. Долги этого человека удаляются. */
 export function useReopenSelection(eventId: number) {
   return useMutation({
     mutationFn: async () => {

@@ -481,7 +481,7 @@ function ProfileScreen() {
 
 | Method | Path | Описание |
 | --- | --- | --- |
-| `GET` | `/events/{eventId}/positions` | список позиций; `splitCount` есть и в `DRAFT`. После выбора — `mySelectedQuantity` и `selectedBy: [{ userId, quantity }]` у всех участников. Shared-позиции отдают пустой `selectedBy`. `linesMerged: true` — несколько одинаковых строк чека сложены в одну. У ручной позиции составного сбора `paidByUserId` указывает её плательщика |
+| `GET` | `/events/{eventId}/positions` | список позиций; `splitCount` есть и в `DRAFT`. После выбора — `mySelectedQuantity` и `selectedBy: [{ userId, quantity }]` у всех участников. Shared-позиции отдают пустой `selectedBy`. `linesMerged: true` — несколько одинаковых строк чека сложены в одну. `paidByUserId` — фактический плательщик позиции, и у ручной, и у позиции из чека |
 | `POST` | `/events/{eventId}/positions` | `{ name, quantity, totalPriceKopecks, payerId? }`; в составном сборе `payerId` — участник, оплативший ручную позицию (по умолчанию автор запроса) |
 | `PUT` | `/positions/{id}` | обновление позиции, включая `payerId` ручной позиции в составном сборе |
 | `DELETE` | `/positions/{id}` | удаление |
@@ -501,9 +501,10 @@ function ProfileScreen() {
 | --- | --- | --- |
 | `PUT` | `/events/{eventId}/selections` | `{ selections: [{ positionId, quantity }] }` |
 | `POST` | `/events/{eventId}/complete-selection` | подтвердить выбор; создаёт прямые долги фактическим плательщикам. Повторный вызов без reopen ничего не меняет |
-| `POST` | `/events/{eventId}/reopen-selection` | снять подтверждение, чтобы поменять выбор. Работает в `DISTRIBUTION` и `CALCULATED`, пока все долги сбора `UNPAID`; `CALCULATED` откатывается в `DISTRIBUTION`. 409, если кто-то уже нажал «Отправил» |
+| `POST` | `/events/{eventId}/reopen-selection` | снять подтверждение, чтобы поменять выбор. Работает в `DISTRIBUTION` и `CALCULATED` и не требует, чтобы долги сбора были `UNPAID`. Долги этого человека удаляются; `CALCULATED` откатывается в `DISTRIBUTION`. После нового `complete-selection` появляются новые суммы |
+| `DELETE` | `/events/{eventId}/participants/{userId}` | создатель или owner группы удаляет участника, пока сбор не `COMPLETED`. Нельзя удалить создателя, плательщика мероприятия, человека, которому должны перевести, и человека с уже закрытым долгом |
 
-Правка выбора в UI (`?edit=true` на экране сбора): `reopen-selection` → `PUT selections` → `complete-selection` → возврат на тот же сбор. `PUT selections` после подтверждения без reopen сервер отклоняет. Кнопка «Изменить» видна, пока ни один долг сбора не в `PENDING_CONFIRMATION`/`PAID`.
+Правка выбора в UI (`?edit=true` на экране сбора): `reopen-selection` → `PUT selections` → `complete-selection` → возврат на тот же сбор. `PUT selections` после подтверждения без reopen сервер отклоняет. Кнопка «Изменить выбор» видна и после «Отправил». После выбора список блюд и обзор позиций сбора на экране итога не разворачиваются.
 
 Опоздавшие: сбор уходит в `CALCULATED`, когда выбор подтвердили все, кто уже вошёл. Если потом входит новый участник, а в сборе есть невзятые штуки или доли, `join` возвращает сбор в `DISTRIBUTION`. `PUT selections` от участника без подтверждения в `CALCULATED` делает то же самое сам. Уже созданные долги не меняются. UI в этом случае сразу открывает выбор, а не экран «с нулём».
 
@@ -519,7 +520,7 @@ function ProfileScreen() {
 
 | Method | Path | Описание |
 | --- | --- | --- |
-| `GET` | `/debts/{debtId}/payment-details` | сумма + реквизиты плательщика |
+| `GET` | `/debts/{debtId}/payment-details` | сумма + реквизиты получателя этого долга |
 | `POST` | `/debts/{debtId}/payment/confirm-debtor` | `{ screenshotFileId }` — «Отправил» |
 | `POST` | `/events/{eventId}/payments/confirm-all` | «Всё на месте» (bulk) |
 | `POST` | `/debts/{debtId}/payment/confirm-payer` | подтверждение по долгу |

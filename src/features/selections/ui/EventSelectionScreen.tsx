@@ -42,10 +42,9 @@ import {
   splitShareKopecks,
   leftoverQuantity,
   selectedShareKopecks,
-  selectionItemsForUser,
   sharedShareKopecks,
 } from '../model/selectionSummary';
-import { SelectionSummary } from './SelectionSummary';
+import { MyPositionsButton } from './MyPositionsButton';
 import { SplitPositionSheet } from './SplitPositionSheet';
 import * as css from './EventSelectionScreen.css';
 
@@ -135,6 +134,9 @@ function SelectionReceiptGroups({
             <span className={css.name}>{position.name}</span>
             <span className={css.price}>{formatMoney(position.totalPriceKopecks)}</span>
           </div>
+          {composite && position.paidByUserId != null ? (
+            <span className={css.meta}>Платил {memberName(position.paidByUserId)}</span>
+          ) : null}
           <div className={css.rowBottom}>
             <span className={css.sharedMark}>На всех</span>
             <span className={css.shareDue}>
@@ -151,8 +153,7 @@ function SelectionReceiptGroups({
     const max = remainingFor(position, currentUserId);
     const soldOut = isSoldOut(position, currentUserId);
     const leftover = leftoverQuantity(position);
-    const positionPayerId = position.receiptId == null ? (position.paidByUserId ?? payerId) : payerId;
-    const yours = leftover > 0 && currentUserId === positionPayerId;
+    const yours = leftover > 0 && currentUserId === (position.paidByUserId ?? (composite ? null : payerId));
     const split = isSplit(position);
     const units = claimUnits(position);
     const splittable = allowSplit && canSplitPosition(position, completedUserIds);
@@ -162,6 +163,9 @@ function SelectionReceiptGroups({
           <span className={soldOut ? css.nameSoldOut : css.name}>{position.name}</span>
           <span className={css.price}>{formatMoney(position.totalPriceKopecks)}</span>
         </div>
+        {composite && position.paidByUserId != null ? (
+          <span className={css.meta}>Платил {memberName(position.paidByUserId)}</span>
+        ) : null}
         {split ? (
           <span className={css.splitMark}>
             {Math.floor(position.quantity) > 1 ? `${Math.floor(position.quantity)} шт · ` : null}
@@ -303,18 +307,8 @@ export function EventSelectionScreen({
   const updateSelections = useUpdateSelections(eventId);
   const completeSelection = useCompleteSelection(eventId, groupId);
   const reopenSelection = useReopenSelection(eventId);
-  const { canReopen, handleReopen } = useSelectionReopen(eventId, groupId, event.status, debts);
-  const coveredShares = currentUserId === event.payerId
-    ? 1 + Math.max(0, event.expectedParticipantCount - event.joinedCount)
-    : 1;
-  const myItems = selectionItemsForUser(
-    positions,
-    currentUserId,
-    event.expectedParticipantCount,
-    currentUserId,
-    event.payerId,
-    coveredShares,
-  );
+  const { canReopen, handleReopen } = useSelectionReopen(eventId, groupId, event.status);
+  const coveredShares = 1;
 
   const [quantities, setQuantities] = useState<Record<number, number>>({});
   const [showPayment, setShowPayment] = useState(false);
@@ -548,11 +542,7 @@ export function EventSelectionScreen({
           <p className={css.waitCard}>
             Ждём, пока все выберут позиции…
           </p>
-          <SelectionSummary
-            title="Твои позиции"
-            items={myItems}
-            onEdit={canReopen ? () => void handleReopen() : undefined}
-          />
+          <MyPositionsButton canEdit={canReopen} onOpen={() => void handleReopen()} />
         </Stack>
       </Screen>
     );
@@ -586,11 +576,11 @@ export function EventSelectionScreen({
             </p>
           ) : event.status === 'CALCULATED' && !selectionDone ? (
             <p className={css.editNote}>
-              Остальные уже выбрали. Отметьте, что ели из оставшегося — иначе это оплатит плательщик.
+              Остальные уже выбрали. Отметьте, что ели из оставшегося.
             </p>
           ) : (
             <ContextHint id="selection">
-              Выберите свои позиции. Поменять выбор можно, пока никто не отправил перевод.
+              Выберите свои позиции. Выбор можно изменить и после перевода — суммы пересчитаются.
             </ContextHint>
           )}
           <div className={css.body}>

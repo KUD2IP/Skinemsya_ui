@@ -19,11 +19,11 @@ interface DebtTransferCardProps {
 function paymentStatusMessage(status: PaymentStatus): string | null {
   switch (status) {
     case 'DEBTOR_CONFIRMED':
-      return 'Перевод отправлен. Ожидаем подтверждение от плательщика.';
+      return 'Перевод отправлен. Ожидаем подтверждение от получателя.';
     case 'PAYER_CONFIRMED':
-      return 'Плательщик подтвердил перевод.';
+      return 'Получатель подтвердил перевод.';
     case 'DISPUTED':
-      return 'Плательщик не увидел перевод. Отправь перевод снова.';
+      return 'Получатель не увидел перевод. Отправь перевод снова.';
     default:
       return null;
   }

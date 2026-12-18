@@ -22,11 +22,8 @@ import { debtKeys, useEventDebtsQuery } from '@/features/debts/api/queries';
 import { useGroupMembersQuery } from '@/features/groups/api/queries';
 import { DebtTransferCard } from './DebtTransferCard';
 import { eventKeys } from '@/features/events/api/queries';
-import { positionKeys, usePositionsQuery } from '@/features/positions/api/queries';
-import { SelectionSummary } from '@/features/selections/ui/SelectionSummary';
-import { selectionItemsForUser } from '@/features/selections/model/selectionSummary';
+import { MyPositionsButton } from '@/features/selections/ui/MyPositionsButton';
 import { useSelectionReopen } from '@/features/selections/model/useSelectionReopen';
-import { EventSelectionOverview } from '@/features/selections/ui/EventSelectionOverview';
 import { EventCapacityBar } from '@/features/events/ui/EventCapacityBar';
 import { DeleteEventControl } from '@/features/events/ui/DeleteEventControl';
 import { EventListBack } from '@/features/events/ui/EventListBack';
@@ -45,11 +42,11 @@ interface PaymentScreenProps {
 function paymentStatusMessage(status: PaymentStatus): string | null {
   switch (status) {
     case 'DEBTOR_CONFIRMED':
-      return 'Перевод отправлен. Ожидаем подтверждение от плательщика.';
+      return 'Перевод отправлен. Ожидаем подтверждение от получателя.';
     case 'PAYER_CONFIRMED':
-      return 'Плательщик подтвердил перевод.';
+      return 'Получатель подтвердил перевод.';
     case 'DISPUTED':
-      return 'Плательщик не увидел перевод. Отправь перевод снова.';
+      return 'Получатель не увидел перевод. Отправь перевод снова.';
     default:
       return null;
   }
@@ -63,42 +60,18 @@ export function PaymentScreen({
   currentUserId,
 }: PaymentScreenProps) {
   const { data: details, isLoading, isError, refetch } = usePaymentDetailsQuery(debtId);
-  const { data: positions } = usePositionsQuery(eventId);
   const { data: debts } = useEventDebtsQuery(eventId);
   const { refresh, refreshing } = useScreenRefresh([
     paymentKeys.details(debtId),
-    positionKeys.byEvent(eventId),
     debtKeys.byEvent(eventId),
     eventKeys.detail(eventId),
   ]);
-  const { canReopen, handleReopen } = useSelectionReopen(eventId, groupId, event.status, debts);
-  const controlsEvent =
-    currentUserId != null && (currentUserId === event.payerId || currentUserId === event.createdBy);
-  const { data: members } = useGroupMembersQuery(groupId);
-  const personLabel = (userId: number) => {
-    if (userId === currentUserId) return 'Вы';
-    const member = members?.find((item) => item.userId === userId);
-    return member
-      ? memberDisplayLabel(member.displayName, member.telegramUsername)
-      : `Участник #${userId}`;
-  };
+  const { canReopen, handleReopen } = useSelectionReopen(eventId, groupId, event.status);
   const uploadFile = useUploadFile();
   const confirmDebtor = useConfirmDebtor(debtId, eventId, groupId);
   const inputRef = useRef<HTMLInputElement>(null);
   const [screenshotFileId, setScreenshotFileId] = useState<number | null>(null);
   const [uploading, setUploading] = useState(false);
-  const coveredShares = currentUserId === event.payerId
-    ? 1 + Math.max(0, event.expectedParticipantCount - event.joinedCount)
-    : 1;
-  const myItems = selectionItemsForUser(
-    positions,
-    currentUserId,
-    event.expectedParticipantCount,
-    currentUserId,
-    event.payerId,
-    coveredShares,
-  );
-
   const otherDebts = (debts ?? []).filter(
     (debt) => debt.debtorId === currentUserId && debt.id !== debtId,
   );
@@ -314,14 +287,7 @@ export function PaymentScreen({
           {incomingDebts.length > 0 ? (
             <IncomingTransfers eventId={eventId} groupId={groupId} currentUserId={currentUserId} />
           ) : null}
-          <SelectionSummary
-            title="Твои позиции"
-            items={myItems}
-            onEdit={canReopen ? () => void handleReopen() : undefined}
-          />
-          {controlsEvent ? (
-            <EventSelectionOverview positions={positions} personLabel={personLabel} />
-          ) : null}
+          <MyPositionsButton canEdit={canReopen} onOpen={() => void handleReopen()} />
           <RevertToDraftControl groupId={groupId} event={event} currentUserId={currentUserId} />
           <DeleteEventControl groupId={groupId} event={event} currentUserId={currentUserId} />
         </Stack>

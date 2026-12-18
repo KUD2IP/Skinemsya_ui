@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useSearch } from '@tanstack/react-router';
-import { CaretDown, CaretRight } from '@phosphor-icons/react';
 import { PayerDashboardScreen, debtKeys, useParticipantsStatusQuery } from '@/features/debts';
 import { useEventDebtsQuery } from '@/features/debts/api/queries';
 import { groupKeys, useGroupMembersQuery } from '@/features/groups/api/queries';
@@ -9,8 +8,8 @@ import { EventListBack } from './EventListBack';
 import { positionKeys, usePositionsQuery } from '@/features/positions/api/queries';
 import { PaymentScreen } from '@/features/payments';
 import { EventSelectionScreen } from '@/features/selections/ui/EventSelectionScreen';
-import { SelectionSummary } from '@/features/selections/ui/SelectionSummary';
-import { canReopenSelection, selectionItemsForUser } from '@/features/selections/model/selectionSummary';
+import { MyPositionsButton } from '@/features/selections/ui/MyPositionsButton';
+import { canReopenSelection } from '@/features/selections/model/selectionSummary';
 import { useSelectionReopen } from '@/features/selections/model/useSelectionReopen';
 import { eventKeys, useEventQuery, useJoinEvent } from '../api/queries';
 import { canJoinEvent } from '../model/eventRoster';
@@ -25,7 +24,6 @@ import {
   Button,
   Card,
   EmptyState,
-  Icon,
   RefreshIconButton,
   Screen,
   Stack,
@@ -66,9 +64,6 @@ function CompletedEventSummary({
     groupKeys.members(groupId),
     positionKeys.byEvent(event.id),
   ]);
-  const [expandedId, setExpandedId] = useState<number | null>(null);
-  const participantCount = event.expectedParticipantCount;
-
   const memberMap = useMemo(
     () => new Map((members ?? []).map((member) => [member.userId, member])),
     [members],
@@ -125,49 +120,36 @@ function CompletedEventSummary({
         <Stack gap={3}>
           <span className={css.meta}>Итоги по участникам</span>
           {people.map((person) => {
-            const isPayer = person.userId === event.payerId;
-            const debt = (debts ?? []).find((item) => item.debtorId === person.userId);
-            const items = selectionItemsForUser(
-              positions,
-              person.userId,
-              participantCount,
-              currentUserId,
-              event.payerId,
-            );
-            const isExpanded = expandedId === person.userId;
+            const paid = event.composite
+              ? (positions ?? []).some((position) => position.paidByUserId === person.userId) ||
+                (debts ?? []).some((item) => item.creditorId === person.userId)
+              : person.userId === event.payerId;
+            const personDebts = (debts ?? []).filter((item) => item.debtorId === person.userId);
+            const debtTotal = personDebts.reduce((sum, item) => sum + item.amountKopecks, 0);
+            const debt = personDebts[0];
+            const isCreator = person.userId === event.createdBy;
 
             return (
               <div key={person.userId} className={css.participantRow}>
-                <button
-                  type="button"
-                  className={css.participantHeader}
-                  aria-expanded={isExpanded}
-                  onClick={() => {
-                    setExpandedId((current) => (current === person.userId ? null : person.userId));
-                  }}
-                >
-                  <Icon
-                    icon={isExpanded ? CaretDown : CaretRight}
-                    size="sm"
-                    className={css.caret}
-                  />
+                <div className={css.participantHeader}>
                   <div className={css.participantMain}>
                     <span className={css.participantName}>{personLabel(person.userId)}</span>
-                    {debt ? (
-                      <span className={css.participantAmount}>{formatMoney(debt.amountKopecks)}</span>
-                    ) : isPayer ? (
+                    {personDebts.length > 0 ? (
+                      <span className={css.participantAmount}>{formatMoney(debtTotal)}</span>
+                    ) : paid ? (
                       <span className={css.participantAmount}>Платил</span>
                     ) : null}
                   </div>
-                  <Badge tone={isPayer ? 'brand' : 'success'}>
-                    {isPayer
-                      ? 'Плательщик'
-                      : debt
-                        ? debtStatusLabel(debt.status)
-                        : zeroDebtStatusLabel(person.selectionCompleted)}
+                  <Badge tone={isCreator || paid ? 'brand' : 'success'}>
+                    {isCreator
+                      ? 'Создатель'
+                      : paid
+                        ? 'Плательщик'
+                        : debt
+                          ? debtStatusLabel(debt.status)
+                          : zeroDebtStatusLabel(person.selectionCompleted)}
                   </Badge>
-                </button>
-                {isExpanded ? <SelectionSummary items={items} variant="plain" /> : null}
+                </div>
               </div>
             );
           })}
@@ -190,24 +172,12 @@ function PayerWaitScreen({
   selectionCompleted: boolean;
 }) {
   const { data: positions, isLoading: positionsLoading } = usePositionsQuery(event.id);
-  const { data: debts } = useEventDebtsQuery(event.id);
   const { refresh, refreshing } = useScreenRefresh([
     eventKeys.detail(event.id),
     positionKeys.byEvent(event.id),
     debtKeys.byEvent(event.id),
   ]);
-  const { canReopen, handleReopen } = useSelectionReopen(event.id, groupId, event.status, debts);
-  const coveredShares = currentUserId === event.payerId
-    ? 1 + Math.max(0, event.expectedParticipantCount - event.joinedCount)
-    : 1;
-  const myItems = selectionItemsForUser(
-    positions,
-    currentUserId,
-    event.expectedParticipantCount,
-    currentUserId,
-    event.payerId,
-    coveredShares,
-  );
+  const { canReopen, handleReopen } = useSelectionReopen(event.id, groupId, event.status);
 
   // Вошёл после того, как все остальные подтвердили выбор: даём взять то, что осталось.
   const lateJoiner = !selectionCompleted && canReopen;
@@ -242,15 +212,11 @@ function PayerWaitScreen({
           <Stack gap={3}>
             <Badge tone="brand">{eventStatusLabel(event.status)}</Badge>
             <p className={css.description}>
-              Вы в сборе с нулём. Плательщик проверит переводы.
+              Вы в сборе с нулём. Получатели проверят переводы.
             </p>
           </Stack>
         </Card>
-        <SelectionSummary
-          title="Твои позиции"
-          items={myItems}
-          onEdit={canReopen ? () => void handleReopen() : undefined}
-        />
+        <MyPositionsButton canEdit={canReopen} onOpen={() => void handleReopen()} />
         <RevertToDraftControl groupId={groupId} event={event} currentUserId={currentUserId} />
         <DeleteEventControl groupId={groupId} event={event} currentUserId={currentUserId} />
       </Stack>
@@ -346,11 +312,10 @@ export function EventDetailScreen({ groupId, eventId, currentUserId }: EventDeta
   const showDashboard =
     myDebts.length === 0 && (controlsEvent || incomingDebts.length > 0);
   const inSelectionPhase = event.status === 'DISTRIBUTION' || event.status === 'CALCULATED';
-  // Правка уже подтверждённого выбора закрыта, как только кто-то нажал «Отправил».
   const editingSelection =
     edit === true &&
     inSelectionPhase &&
-    (!mySelectionCompleted || canReopenSelection(event.status, debts));
+    (!mySelectionCompleted || canReopenSelection(event.status));
 
   const paymentScreen = myDebts[0] ? (
     <PaymentScreen
