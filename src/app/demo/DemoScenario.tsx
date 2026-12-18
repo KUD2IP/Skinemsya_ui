@@ -174,6 +174,8 @@ function PositionsScenario({
             onEdit={noop}
             onMarkShared={noop}
             onUnmarkShared={noop}
+            onSplit={noop}
+            onUnsplit={noop}
             onDelete={noop}
           />
         )}

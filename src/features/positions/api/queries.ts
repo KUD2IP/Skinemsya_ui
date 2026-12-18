@@ -105,7 +105,7 @@ export function useDeletePosition(eventId: number) {
   });
 }
 
-/** Делит блюдо из одной штуки на доли во время выбора. Отменить деление нельзя. */
+/** Делит позицию на доли в черновике и во время выбора. */
 export function useSplitPosition(eventId: number) {
   const queryClient = useQueryClient();
   const queryKey = positionKeys.byEvent(eventId);
@@ -114,6 +114,30 @@ export function useSplitPosition(eventId: number) {
     mutationFn: async ({ id, body }: { id: number; body: SplitPositionRequest }) => {
       try {
         return await api.post(`positions/${id}/split`, { json: body }).json<PositionResponse>();
+      } catch (error) {
+        throw await toApiError(error);
+      }
+    },
+    onSuccess: (updated) => {
+      queryClient.setQueryData<PositionResponse[]>(queryKey, (old) =>
+        old?.map((position) => (position.id === updated.id ? updated : position)),
+      );
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey });
+    },
+  });
+}
+
+/** Снимает деление. В выборе сервер разрешает, только пока доли никто не взял. */
+export function useUnsplitPosition(eventId: number) {
+  const queryClient = useQueryClient();
+  const queryKey = positionKeys.byEvent(eventId);
+
+  return useMutation({
+    mutationFn: async (id: number) => {
+      try {
+        return await api.post(`positions/${id}/unsplit`).json<PositionResponse>();
       } catch (error) {
         throw await toApiError(error);
       }
@@ -148,7 +172,7 @@ export function useMarkShared(eventId: number) {
       const previous = queryClient.getQueryData<PositionResponse[]>(queryKey);
       queryClient.setQueryData<PositionResponse[]>(queryKey, (old) =>
         old?.map((position) =>
-          position.id === id ? { ...position, shared: true } : position,
+          position.id === id ? { ...position, shared: true, splitCount: null } : position,
         ),
       );
       return { previous };

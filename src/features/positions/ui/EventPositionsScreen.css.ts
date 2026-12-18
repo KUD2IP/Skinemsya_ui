@@ -45,6 +45,58 @@ export const sharedLabel = style({
   color: vars.color.green[300],
 });
 
+export const splitModeRow = style({
+  flex: 1,
+  minWidth: 0,
+  display: 'grid',
+  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+  gap: vars.space[1],
+  padding: vars.space[1],
+  borderRadius: vars.radius.md,
+  background: vars.color.bg.inset,
+});
+
+export const splitModeButton = style({
+  minWidth: 0,
+  minHeight: vars.size.controlMd,
+  paddingInline: vars.space[1],
+  border: 'none',
+  borderRadius: vars.radius.sm,
+  background: 'transparent',
+  color: vars.color.text.secondary,
+  font: 'inherit',
+  fontSize: vars.fontSize.caption,
+  lineHeight: vars.lineHeight.caption,
+  fontWeight: 600,
+  whiteSpace: 'nowrap',
+  cursor: 'pointer',
+  transition: `background-color ${vars.motion.durationFast} ${vars.motion.easeStandard}, color ${vars.motion.durationFast} ${vars.motion.easeStandard}`,
+  selectors: {
+    '&:disabled': { opacity: 0.45, cursor: 'default' },
+    '&:focus-visible': {
+      outline: 'none',
+      boxShadow: `0 0 0 3px ${vars.color.focusRing}`,
+    },
+  },
+  '@media': {
+    '(prefers-reduced-motion: reduce)': {
+      transition: 'none',
+    },
+  },
+});
+
+export const splitModeButtonActive = style({
+  background: vars.color.bg.elevated,
+  color: vars.color.text.primary,
+});
+
+export const cardTools = style({
+  display: 'flex',
+  flex: '0 0 auto',
+  alignItems: 'center',
+  gap: vars.space[1],
+});
+
 export const meta = style({
   fontSize: vars.fontSize.bodySm,
   lineHeight: vars.lineHeight.bodySm,
@@ -60,8 +112,7 @@ export const price = style({
 });
 
 export const actions = style({
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr) auto auto',
+  display: 'flex',
   alignItems: 'center',
   gap: vars.space[2],
   paddingTop: vars.space[2],

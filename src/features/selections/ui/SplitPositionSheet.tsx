@@ -2,15 +2,19 @@ import { useEffect, useState } from 'react';
 import type { PositionResponse } from '@/shared/api';
 import { formatMoney, haptics } from '@/shared/lib';
 import { Button, Sheet, Stack } from '@/shared/ui';
-import { claimedUnits, isSplit } from '../model/selectionSummary';
+import { claimedUnits, isSplit, splitShareKopecks } from '../model/selectionSummary';
 import * as css from './SplitPositionSheet.css';
 
 interface SplitPositionSheetProps {
   position: PositionResponse | null;
   maxShares: number;
   pending: boolean;
+  /** Черновик сбора: доли ещё никто не брал. */
+  draft?: boolean;
+  allowUnsplit?: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: (shareCount: number) => void;
+  onUnsplit?: () => void;
 }
 
 function peopleWord(count: number): string {
@@ -32,12 +36,15 @@ export function SplitPositionSheet({
   position,
   maxShares,
   pending,
+  draft = false,
+  allowUnsplit = false,
   onOpenChange,
   onConfirm,
+  onUnsplit,
 }: SplitPositionSheetProps) {
   const resplit = position != null && isSplit(position);
   const currentSplit = resplit ? (position.splitCount ?? 2) : null;
-  const claimed = position ? claimedUnits(position) : 0;
+  const claimed = position && !draft ? claimedUnits(position) : 0;
   const min = Math.max(2, resplit ? claimed : 0);
   const max = Math.max(maxShares, 2, currentSplit ?? 0);
   const [shares, setShares] = useState(2);
@@ -53,13 +60,16 @@ export function SplitPositionSheet({
   };
 
   const total = position?.totalPriceKopecks ?? 0;
+  const quantity = Math.floor(position?.quantity ?? 1);
   const unchanged = currentSplit != null && shares === currentSplit;
 
-  const note = resplit
-    ? claimed > 1
+  const note = draft
+    ? quantity > 1
+      ? `В чеке ${quantity} шт. Количество не меняется, делится вся позиция.`
+      : 'Долю потом можно взять не одну. Число долей можно поменять до запуска и во время выбора.'
+    : resplit && claimed > 0
       ? `Уже взяли ${claimed} ${sharesWord(claimed)} — меньше не поделить. Менять можно, пока никто из них не подтвердил выбор.`
-      : 'Менять можно, пока никто из взявших не подтвердил выбор.'
-    : 'Вам сразу достанется одна доля. Число долей можно поменять, пока никто из взявших не подтвердил выбор.';
+      : 'Можно взять несколько долей. Менять число долей можно, пока никто из взявших не подтвердил выбор.';
 
   return (
     <Sheet
@@ -68,8 +78,8 @@ export function SplitPositionSheet({
       title={position ? `Делим «${position.name}»` : 'Делим блюдо'}
       description={
         resplit
-          ? `Сейчас делим на ${currentSplit}. Сколько человек его ели на самом деле?`
-          : 'Сколько человек его ели? Каждый возьмёт себе одну долю.'
+          ? `Сейчас делим на ${currentSplit}. На сколько долей делить?`
+          : 'На сколько долей делить эту позицию?'
       }
     >
       <Stack gap={4}>
@@ -78,7 +88,7 @@ export function SplitPositionSheet({
             type="button"
             className={css.stepBtn}
             aria-label="Меньше"
-            disabled={shares <= min}
+            disabled={shares <= min || pending}
             onClick={() => change(-1)}
           >
             −
@@ -91,15 +101,15 @@ export function SplitPositionSheet({
             type="button"
             className={css.stepBtn}
             aria-label="Больше"
-            disabled={shares >= max}
+            disabled={shares >= max || pending}
             onClick={() => change(1)}
           >
             +
           </button>
         </div>
         <div className={css.perPerson}>
-          <span>С каждого</span>
-          <span className={css.perPersonValue}>{formatMoney(Math.trunc(total / shares))}</span>
+          <span>Одна доля</span>
+          <span className={css.perPersonValue}>{formatMoney(splitShareKopecks(total, shares))}</span>
         </div>
         <p className={css.note}>{note}</p>
         <Button
@@ -111,6 +121,11 @@ export function SplitPositionSheet({
         >
           {resplit ? `Делить на ${shares}` : `Разделить на ${shares}`}
         </Button>
+        {allowUnsplit && onUnsplit ? (
+          <Button type="button" variant="secondary" fullWidth disabled={pending} onClick={onUnsplit}>
+            Поштучно
+          </Button>
+        ) : null}
       </Stack>
     </Sheet>
   );

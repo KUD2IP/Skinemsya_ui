@@ -8,6 +8,7 @@ import {
   useEventReceiptsQuery,
   usePositionsQuery,
   useSplitPosition,
+  useUnsplitPosition,
 } from '@/features/positions/api/queries';
 import { groupManualPositionsByPayer } from '@/features/positions/model/manualPayerGroups';
 import { eventKeys } from '@/features/events/api/queries';
@@ -35,8 +36,10 @@ import { useCompleteSelection, useReopenSelection, useUpdateSelections } from '.
 import { useSelectionReopen } from '../model/useSelectionReopen';
 import {
   canSplitPosition,
+  canUnsplitPosition,
   claimUnits,
   isSplit,
+  splitShareKopecks,
   leftoverQuantity,
   selectedShareKopecks,
   selectionItemsForUser,
@@ -159,11 +162,16 @@ function SelectionReceiptGroups({
           <span className={soldOut ? css.nameSoldOut : css.name}>{position.name}</span>
           <span className={css.price}>{formatMoney(position.totalPriceKopecks)}</span>
         </div>
-        {split ? <span className={css.splitMark}>Делим на {units}</span> : null}
+        {split ? (
+          <span className={css.splitMark}>
+            {Math.floor(position.quantity) > 1 ? `${Math.floor(position.quantity)} шт · ` : null}
+            Делим на {units}
+          </span>
+        ) : null}
         <div className={css.rowBottom}>
           <span className={css.meta}>
             {split
-              ? `${formatMoney(Math.trunc(position.totalPriceKopecks / units))} доля · ${
+              ? `${formatMoney(splitShareKopecks(position.totalPriceKopecks, units))} доля · ${
                   soldOut ? 'все доли разобрали' : `свободно ${max} из ${units}`
                 }`
               : `${formatMoney(positionUnitPriceKopecks(position))}/шт · ${soldOut ? 'разобрали' : `осталось ${max}`}`}
@@ -313,6 +321,7 @@ export function EventSelectionScreen({
   const [submitting, setSubmitting] = useState(false);
   const [splitTarget, setSplitTarget] = useState<PositionResponse | null>(null);
   const splitPosition = useSplitPosition(eventId);
+  const unsplitPosition = useUnsplitPosition(eventId);
 
   const myStatus = participantsStatus?.participants.find((p) => p.userId === currentUserId);
   const selectionDone = myStatus?.selectionCompleted ?? false;
@@ -404,16 +413,36 @@ export function EventSelectionScreen({
     const positionId = splitTarget.id;
     const resplit = isSplit(splitTarget);
     try {
-      await splitPosition.mutateAsync({ id: positionId, body: { shareCount } });
-      if (!resplit) {
-        setQuantities((prev) => ({ ...prev, [positionId]: Math.max(prev[positionId] ?? 0, 1) }));
-      }
+      const updated = await splitPosition.mutateAsync({ id: positionId, body: { shareCount } });
+      setQuantities((prev) => ({
+        ...prev,
+        [positionId]: updated.mySelectedQuantity ?? prev[positionId] ?? 0,
+      }));
       haptics.success();
       setSplitTarget(null);
-      toast.success(resplit ? `Теперь делим на ${shareCount}` : `Разделили на ${shareCount} — одна доля ваша`);
+      toast.success(resplit ? `Теперь делим на ${shareCount}` : `Делим на ${shareCount}`);
     } catch (error) {
       haptics.error();
       toast.error(isApiError(error) ? error.message : 'Не удалось разделить');
+      void refetch();
+    }
+  };
+
+  const handleUnsplit = async () => {
+    if (!splitTarget) return;
+    const positionId = splitTarget.id;
+    try {
+      const updated = await unsplitPosition.mutateAsync(positionId);
+      setQuantities((prev) => ({
+        ...prev,
+        [positionId]: updated.mySelectedQuantity ?? 0,
+      }));
+      haptics.success();
+      setSplitTarget(null);
+      toast.success('Снова по штукам');
+    } catch (error) {
+      haptics.error();
+      toast.error(isApiError(error) ? error.message : 'Не удалось вернуть к штукам');
       void refetch();
     }
   };
@@ -613,11 +642,13 @@ export function EventSelectionScreen({
       <SplitPositionSheet
         position={splitTarget}
         maxShares={event.expectedParticipantCount}
-        pending={splitPosition.isPending}
+        pending={splitPosition.isPending || unsplitPosition.isPending}
+        allowUnsplit={splitTarget != null && canUnsplitPosition(splitTarget)}
         onOpenChange={(open) => {
           if (!open) setSplitTarget(null);
         }}
         onConfirm={(shareCount) => void handleSplit(shareCount)}
+        onUnsplit={() => void handleUnsplit()}
       />
     </Screen>
   );

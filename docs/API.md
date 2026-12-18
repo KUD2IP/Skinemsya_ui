@@ -481,12 +481,13 @@ function ProfileScreen() {
 
 | Method | Path | Описание |
 | --- | --- | --- |
-| `GET` | `/events/{eventId}/positions` | список позиций; после выбора — `mySelectedQuantity` и `selectedBy: [{ userId, quantity }]` у всех участников. Shared-позиции отдают пустой `selectedBy`. `linesMerged: true` — несколько одинаковых строк чека сложены в одну. У ручной позиции составного сбора `paidByUserId` указывает её плательщика |
+| `GET` | `/events/{eventId}/positions` | список позиций; `splitCount` есть и в `DRAFT`. После выбора — `mySelectedQuantity` и `selectedBy: [{ userId, quantity }]` у всех участников. Shared-позиции отдают пустой `selectedBy`. `linesMerged: true` — несколько одинаковых строк чека сложены в одну. У ручной позиции составного сбора `paidByUserId` указывает её плательщика |
 | `POST` | `/events/{eventId}/positions` | `{ name, quantity, totalPriceKopecks, payerId? }`; в составном сборе `payerId` — участник, оплативший ручную позицию (по умолчанию автор запроса) |
 | `PUT` | `/positions/{id}` | обновление позиции, включая `payerId` ручной позиции в составном сборе |
 | `DELETE` | `/positions/{id}` | удаление |
-| `POST` | `/positions/{id}/mark-shared` | `{ forAll: true }` — «На всех» |
-| `POST` | `/positions/{id}/split` | `{ shareCount }` — разделить блюдо на доли или поменять число долей во время выбора (`DISTRIBUTION`). Только для позиции с количеством 1, не «на всех», пока никто из взявших её не подтвердил выбор и сам автор не подтвердил свой; `shareCount` от 2 до ожидаемого числа участников и не меньше уже взятых долей. Вернуть блюдо в «целое» нельзя. После этого `splitCount` в ответе, а `remainingQuantity`, `mySelectedQuantity`, `selectedBy[].quantity` и `PUT selections` считаются в долях; доля = цена / `splitCount`, округление вниз |
+| `POST` | `/positions/{id}/mark-shared` | `{ forAll: true }` — «На всех»; сбрасывает `splitCount` |
+| `POST` | `/positions/{id}/split` | `{ shareCount }` — разделить позицию на доли или поменять число долей. Работает в `DRAFT` и `DISTRIBUTION`. Позиция от 1 штуки, не только количество 1. `shareCount` от 2 до ожидаемого числа участников и не меньше уже взятых долей. В `DRAFT`, если позиция была «На всех», сервер снимает shared и ставит `splitCount`. В `DISTRIBUTION` менять деление можно, пока никто из взявших эту позицию не подтвердил выбор и сам пользователь не подтвердил свой; общую позицию делить нельзя. Если до первого деления уже взяли штуки позиции с количеством больше 1, штуки переводятся в доли только когда `shareCount` делится на количество без остатка, иначе 409. Если позиция из 1 штуки уже выбрана и её делят, у выбравшего остаётся 1 доля. После этого `splitCount` в ответе, количество в чеке не меняется, а `remainingQuantity`, `mySelectedQuantity`, `selectedBy[].quantity` и `PUT selections` считаются в долях; доля = `floor(totalPriceKopecks / splitCount)`. Возврат сбора в черновик сохраняет `splitCount` |
+| `POST` | `/positions/{id}/unsplit` | снять деление. В `DRAFT` можно всегда. В `DISTRIBUTION` только если доли ещё никто не взял, иначе 409 |
 | `POST` | `/events/{eventId}/receipts` | `{ fileId }` — ML-парсинг чека |
 | `GET` | `/events/{eventId}/receipts` | список всех чеков сбора (участники). В Mini App позиции сгруппированы по этим чекам, фото открывается из шапки группы |
 | `POST` | `/events/{eventId}/receipts/{id}/split-tips` | разделить чаевые |

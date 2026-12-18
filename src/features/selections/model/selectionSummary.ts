@@ -20,19 +20,30 @@ export function isSplit(position: Pick<PositionResponse, 'splitCount'>): boolean
   return position.splitCount != null && position.splitCount > 1;
 }
 
+/** Цена одной доли: как на сервере, с округлением вниз. */
+export function splitShareKopecks(totalPriceKopecks: number, splitCount: number): number {
+  const shares = Math.max(Math.floor(splitCount), 1);
+  return Math.trunc(totalPriceKopecks / shares);
+}
+
 /**
- * Делить (и менять число долей) можно одно блюдо, пока никто из взявших его
- * не подтвердил выбор.
+ * Делить и менять число долей можно позицию от одной штуки, пока никто из
+ * взявших её не подтвердил выбор.
  */
 export function canSplitPosition(
   position: PositionResponse,
   completedUserIds: ReadonlySet<number>,
 ): boolean {
   if (position.shared) return false;
-  if (Math.floor(position.quantity) !== 1) return false;
+  if (Math.floor(position.quantity) < 1) return false;
   return (position.selectedBy ?? []).every(
     (selector) => selector.quantity <= 0 || !completedUserIds.has(selector.userId),
   );
+}
+
+/** В выборе деление снимается, только пока доли ещё никто не взял. */
+export function canUnsplitPosition(position: PositionResponse): boolean {
+  return isSplit(position) && claimedUnits(position) === 0;
 }
 
 /** Меньше уже взятых долей сервер поделить не даст. */

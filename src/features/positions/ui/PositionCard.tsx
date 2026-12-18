@@ -1,9 +1,12 @@
 import { useEffect, useRef } from 'react';
-import { Camera, PencilSimple, Plus, Trash, Users } from '@phosphor-icons/react';
+import { Camera, PencilSimple, Plus, Trash } from '@phosphor-icons/react';
 import type { PositionResponse } from '@/shared/api';
 import { cx, formatMoney, haptics, positionUnitPriceKopecks } from '@/shared/lib';
 import { Button, Icon, IconButton } from '@/shared/ui';
+import { isSplit, splitShareKopecks } from '@/features/selections/model/selectionSummary';
 import * as css from './EventPositionsScreen.css';
+
+type SplitMode = 'units' | 'split' | 'shared';
 
 interface PositionCardProps {
   position: PositionResponse;
@@ -11,6 +14,10 @@ interface PositionCardProps {
   markingShared?: boolean;
   onUnmarkShared?: (id: number) => void;
   unmarkingShared?: boolean;
+  /** Открыть выбор числа долей. */
+  onSplit?: (position: PositionResponse) => void;
+  onUnsplit?: (id: number) => void;
+  unsplitting?: boolean;
   onEdit?: (position: PositionResponse) => void;
   onDelete?: (id: number) => void;
   deleting?: boolean;
@@ -22,12 +29,35 @@ export function PositionCard({
   markingShared,
   onUnmarkShared,
   unmarkingShared,
+  onSplit,
+  onUnsplit,
+  unsplitting,
   onEdit,
   onDelete,
   deleting,
 }: PositionCardProps) {
+  const split = isSplit(position);
+  const splitCount = position.splitCount ?? 0;
+  const mode: SplitMode = position.shared ? 'shared' : split ? 'split' : 'units';
   const unitPrice =
-    position.quantity > 1 ? positionUnitPriceKopecks(position) : null;
+    !split && position.quantity > 1 ? positionUnitPriceKopecks(position) : null;
+  const busy = Boolean(markingShared || unmarkingShared || unsplitting);
+
+  const choose = (next: SplitMode) => {
+    if (busy) return;
+    haptics.tap();
+    if (next === 'split') {
+      onSplit?.(position);
+      return;
+    }
+    if (next === mode) return;
+    if (next === 'shared') {
+      onMarkShared(position.id);
+      return;
+    }
+    if (position.shared) onUnmarkShared?.(position.id);
+    else if (split) onUnsplit?.(position.id);
+  };
 
   return (
     <article className={cx(css.card, position.shared && css.cardShared)}>
@@ -38,6 +68,10 @@ export function PositionCard({
 
           <div className={css.meta}>
             {position.quantity} шт.
+            {split ? ` · делим на ${splitCount}` : null}
+            {split
+              ? ` · ${formatMoney(splitShareKopecks(position.totalPriceKopecks, splitCount))} доля`
+              : null}
             {unitPrice != null ? ` · ${formatMoney(unitPrice)}/шт` : null}
           </div>
         </div>
@@ -53,47 +87,53 @@ export function PositionCard({
       ) : null}
 
       <div className={css.actions}>
-        {position.shared && onUnmarkShared ? (
-          <Button
+        <div className={css.splitModeRow} role="group" aria-label={`Как делить ${position.name}`}>
+          <button
             type="button"
-            variant="tonal"
-            size="sm"
-            fullWidth
-            className={css.actionButton}
-            loading={unmarkingShared}
-            leftIcon={<Icon icon={Users} size="sm" />}
-            onClick={() => onUnmarkShared(position.id)}
+            className={cx(css.splitModeButton, mode === 'units' && css.splitModeButtonActive)}
+            aria-pressed={mode === 'units'}
+            disabled={busy}
+            onClick={() => choose('units')}
           >
-            Делится на всех
-          </Button>
-        ) : (
-          <Button
+            Поштучно
+          </button>
+          <button
             type="button"
-            variant="secondary"
-            size="sm"
-            fullWidth
-            className={css.actionButton}
-            leftIcon={<Icon icon={Users} size="sm" />}
-            loading={markingShared}
-            onClick={() => onMarkShared(position.id)}
+            className={cx(css.splitModeButton, mode === 'split' && css.splitModeButtonActive)}
+            aria-pressed={mode === 'split'}
+            disabled={busy || !onSplit}
+            onClick={() => choose('split')}
+          >
+            {split ? `На ${splitCount}` : 'Делим'}
+          </button>
+          <button
+            type="button"
+            className={cx(css.splitModeButton, mode === 'shared' && css.splitModeButtonActive)}
+            aria-pressed={mode === 'shared'}
+            disabled={busy}
+            onClick={() => choose('shared')}
           >
             На всех
-          </Button>
-        )}
-        {onEdit ? (
-          <IconButton aria-label={`Изменить ${position.name}`} onClick={() => onEdit(position)}>
-            <Icon icon={PencilSimple} size="sm" />
-          </IconButton>
-        ) : null}
-        {onDelete ? (
-          <IconButton
-            aria-label={`Удалить ${position.name}`}
-            className={css.deleteAction}
-            disabled={deleting}
-            onClick={() => onDelete(position.id)}
-          >
-            <Icon icon={Trash} size="sm" />
-          </IconButton>
+          </button>
+        </div>
+        {onEdit || onDelete ? (
+          <div className={css.cardTools}>
+            {onEdit ? (
+              <IconButton aria-label={`Изменить ${position.name}`} onClick={() => onEdit(position)}>
+                <Icon icon={PencilSimple} size="sm" />
+              </IconButton>
+            ) : null}
+            {onDelete ? (
+              <IconButton
+                aria-label={`Удалить ${position.name}`}
+                className={css.deleteAction}
+                disabled={deleting}
+                onClick={() => onDelete(position.id)}
+              >
+                <Icon icon={Trash} size="sm" />
+              </IconButton>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </article>

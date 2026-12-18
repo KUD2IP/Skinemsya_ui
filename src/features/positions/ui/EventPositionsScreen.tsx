@@ -11,6 +11,7 @@ import { EventListBack } from '@/features/events/ui/EventListBack';
 import { useGroupMembersQuery } from '@/features/groups/api/queries';
 import { useParticipantsStatusQuery } from '@/features/debts/api/queries';
 import { ContextHint } from '@/features/onboarding';
+import { SplitPositionSheet } from '@/features/selections/ui/SplitPositionSheet';
 import { isApiError } from '@/shared/api';
 import { ReceiptPaywallSheet, useSubscriptionQuery } from '@/features/subscription';
 import {
@@ -45,7 +46,9 @@ import {
   usePositionsQuery,
   useDiscardReceiptPositions,
   useProcessReceipt,
+  useSplitPosition,
   useSplitTips,
+  useUnsplitPosition,
 } from '../api/queries';
 import { groupManualPositionsByPayer } from '../model/manualPayerGroups';
 import { AddPositionSheet } from './AddPositionSheet';
@@ -89,6 +92,8 @@ export function EventPositionsScreen({
   const unmarkShared = useUnmarkShared(eventId);
   const deletePosition = useDeletePosition(eventId);
   const splitTips = useSplitTips(eventId);
+  const splitPosition = useSplitPosition(eventId);
+  const unsplitPosition = useUnsplitPosition(eventId);
   const discardReceipt = useDiscardReceiptPositions(eventId);
   const sendToDistribution = useSendToDistribution(eventId, groupId);
   const setComposite = useSetComposite(eventId, groupId);
@@ -99,6 +104,7 @@ export function EventPositionsScreen({
 
   const [adding, setAdding] = useState(false);
   const [editingPosition, setEditingPosition] = useState<PositionResponse | null>(null);
+  const [splitTarget, setSplitTarget] = useState<PositionResponse | null>(null);
   const [confirmLaunch, setConfirmLaunch] = useState(false);
   const [requisitesOpen, setRequisitesOpen] = useState(false);
   const [parsePhase, setParsePhase] = useState<ParsePhase>('idle');
@@ -300,11 +306,34 @@ export function EventPositionsScreen({
     }
   };
 
+  const handleSplit = async (shareCount: number) => {
+    if (!splitTarget) return;
+    const resplit = (splitTarget.splitCount ?? 0) > 1;
+    try {
+      await splitPosition.mutateAsync({ id: splitTarget.id, body: { shareCount } });
+      haptics.success();
+      setSplitTarget(null);
+      toast.success(resplit ? `Теперь делим на ${shareCount}` : `Делим на ${shareCount}`);
+    } catch (error) {
+      haptics.error();
+      toast.error(isApiError(error) ? error.message : 'Не удалось разделить');
+      void refetch();
+    }
+  };
+
   const renderPosition = (position: PositionResponse) => (
     <PositionCard
       key={position.id}
       position={position}
       onEdit={(item) => setEditingPosition(item)}
+      onSplit={setSplitTarget}
+      onUnsplit={(id) =>
+        void unsplitPosition.mutateAsync(id).catch((error) => {
+          haptics.error();
+          toast.error(isApiError(error) ? error.message : 'Не удалось вернуть к штукам');
+        })
+      }
+      unsplitting={unsplitPosition.isPending && unsplitPosition.variables === position.id}
       onMarkShared={(id) =>
         void markShared.mutateAsync({ id, body: { forAll: true } }).catch((error) => {
           haptics.error();
@@ -443,7 +472,7 @@ export function EventPositionsScreen({
           <div className={parsing ? css.screenBodyHidden : css.screenBody}>
             <EventCapacityBar event={event} currentUserId={currentUserId} />
             <ContextHint id="positions">
-              Добавьте чек или позиции вручную, пригласите участников по ссылке и запустите сбор.
+              Добавьте чек или позиции вручную. У каждой строки выберите: по штукам, делим на несколько человек или на всех.
             </ContextHint>
             {canLaunch ? (
               <div className={css.modeRow}>
@@ -578,6 +607,32 @@ export function EventPositionsScreen({
         composite={event.composite}
         payerOptions={payerOptions}
         defaultPayerId={currentUserId ?? event.payerId}
+      />
+
+      <SplitPositionSheet
+        position={splitTarget}
+        maxShares={event.expectedParticipantCount}
+        pending={splitPosition.isPending || unsplitPosition.isPending}
+        draft
+        allowUnsplit={splitTarget != null && (splitTarget.splitCount ?? 0) > 1}
+        onOpenChange={(open) => {
+          if (!open) setSplitTarget(null);
+        }}
+        onConfirm={(shareCount) => void handleSplit(shareCount)}
+        onUnsplit={() => {
+          if (!splitTarget) return;
+          void unsplitPosition
+            .mutateAsync(splitTarget.id)
+            .then(() => {
+              haptics.success();
+              setSplitTarget(null);
+              toast.success('Снова по штукам');
+            })
+            .catch((error) => {
+              haptics.error();
+              toast.error(isApiError(error) ? error.message : 'Не удалось вернуть к штукам');
+            });
+        }}
       />
 
       <EditPositionSheet
